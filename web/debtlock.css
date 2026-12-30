@@ -5,9 +5,10 @@
   --own-quiet: var(--dl-quiet, #5b5b55); --own-line: var(--dl-line, #d9d8d1); --own-round: var(--dl-round, 8px);
   --own-number: var(--dl-number, inherit); --own-bad: var(--dl-bad, #a11c1c);
   --own-brand-over: var(--dl-brand-over, color-mix(in srgb, var(--own-brand) 85%, #000)); --own-wash-over: var(--dl-wash-over, color-mix(in srgb, var(--own-wash) 92%, #000));
-  color: var(--own-ink); display: grid; gap: 40px;
+  color: var(--own-ink); display: grid; gap: 48px;
 }
-#debtlock h2, #debtlock p, #debtlock ul { margin: 0; padding: 0; }
+#dl-books { display: grid; gap: inherit; min-width: 0; }
+#debtlock h2, #debtlock h3, #debtlock p, #debtlock ul { margin: 0; padding: 0; }
 #debtlock ul { list-style: none; }
 #debtlock button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px;
@@ -60,12 +61,38 @@
 #debtlock dialog::backdrop { background: rgb(0 0 0 / .5); }
 #debtlock form { display: grid; gap: 16px; }
 #debtlock label { display: grid; gap: 4px; font-weight: 600; }
-#debtlock input, #debtlock select { width: 100%; min-height: 48px; padding: 0 12px; font: inherit; font-size: max(16px, 1em); font-weight: 400; color: var(--own-ink); background: var(--own-paper); border: 1px solid var(--own-quiet); border-radius: var(--own-round); }
+#debtlock input, #debtlock select, #debtlock textarea { width: 100%; min-height: 48px; padding: 0 12px; font: inherit; font-size: max(16px, 1em); font-weight: 400; color: var(--own-ink); background: var(--own-paper); border: 1px solid var(--own-quiet); border-radius: var(--own-round); }
 #debtlock select { appearance: none; padding-right: 44px; background: var(--own-paper) url("/debtlock/chevron.svg") right 14px center / 16px no-repeat; cursor: pointer; }
 #debtlock [aria-invalid="true"] { border: 2px solid var(--own-bad); }
 .dl-error { color: var(--own-bad); font-weight: 400; }
 #dl-toasts { position: fixed; top: 16px; right: 16px; z-index: 10; display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
 #dl-toasts p { margin: 0; padding: 16px; color: #fff; background: #1c1c1a; border-radius: 8px; }
+.dl-why { display: block; color: var(--own-quiet); }
+.dl-quiet { color: var(--own-quiet); }
+#debtlock dialog > * + * { margin-top: 16px; }
+#debtlock h3 { font: inherit; font-weight: 600; }
+
+/* The assistant */
+#dl-talk { display: grid; gap: 12px; min-width: 0; width: min(100%, 760px); margin-inline: auto; }
+.dl-log { display: grid; gap: 12px; align-content: start; max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.dl-log[hidden], .dl-ideas[hidden], .dl-file[hidden] { display: none; }
+.dl-said { max-width: 60ch; overflow-wrap: anywhere; white-space: pre-line; }
+#debtlock .dl-me { justify-self: end; max-width: min(85%, 48ch); padding: 10px 16px; background: var(--own-wash); border-radius: min(var(--own-round), 20px); }
+.dl-status { min-height: 1.5em; color: var(--own-quiet); }
+.dl-status:empty { display: none; }
+.dl-card { display: grid; gap: 8px; padding: 20px; background: var(--own-paper); border: 1px solid var(--own-line); border-radius: min(var(--own-round), 20px); overflow-wrap: anywhere; }
+.dl-card-title { font-size: 1.2em; font-weight: 700; font-variant-numeric: lining-nums; }
+.dl-card .dl-actions { margin-top: 8px; }
+#debtlock .dl-composer { gap: 10px; }
+#debtlock .dl-composer textarea { padding: 11px 14px; line-height: 1.5; min-height: 50px; resize: none; border-radius: min(var(--own-round), 20px); }
+.dl-composer ::placeholder { color: var(--own-quiet); opacity: 1; }
+.dl-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.dl-tools [type="submit"] { margin-left: auto; }
+.dl-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dl-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-ideas { display: flex; flex-wrap: wrap; gap: 0 20px; }
+#debtlock .dl-ideas button { min-height: 44px; padding: 0; background: none; font-weight: 400; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+#debtlock .dl-ideas button:hover { text-decoration-thickness: 2px; }
 .dl-skeleton { min-height: 480px; background: var(--own-wash); border-radius: var(--own-round); }
 a[data-accounts] { position: relative; }
 a[data-accounts] b { position: absolute; left: calc(100% + 3px); top: 0; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; font: 700 14px/1 system-ui, sans-serif; color: #fff; background: #b3261e; border-radius: 12px; }

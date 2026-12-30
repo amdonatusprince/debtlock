@@ -27,8 +27,8 @@ export function setup(dataFolder, addressOf, timing = {}) {
   return businesses.map((business) => {
     const folder = join(dataFolder, business.id);
     const partners = Object.fromEntries(business.partners.map((id) => {
-      const { name } = businesses.find((other) => other.id === id);
-      return [id, { name, site: addressOf(id).site, peer: addressOf(id).peer, publicKey: keys[id] }];
+      const { name, trade } = businesses.find((other) => other.id === id);
+      return [id, { name, trade, site: addressOf(id).site, peer: addressOf(id).peer, publicKey: keys[id] }];
     }));
     const { site, port, host } = addressOf(business.id);
     writeFileSync(join(folder, "settings.json"), JSON.stringify({ business, partners, pages: join(FOLDER, business.id, "site"), site, port, host, publicKey: keys[business.id], ...timing }, null, 2), { mode: 0o600 });

@@ -1,59 +1,21 @@
 // The owner's accounts page. All text goes in as text, never as HTML.
 import { arrive, call, carry, notice } from "./session.js";
 import { circle as drawCircle } from "./circle.js";
+import { act, h, money, toast } from "./ui.js";
+import { openForm } from "./form.js";
+import { startTalk } from "./talk.js";
 
-const app = document.querySelector("#debtlock");
-const toasts = document.createElement("div");
-toasts.id = "dl-toasts";
-toasts.setAttribute("role", "status");
-document.body.append(toasts);
+const page = document.querySelector("#debtlock");
+const top = h("div", { id: "dl-top", "aria-live": "polite" });
+const app = h("div", { id: "dl-books", "aria-live": "polite" });
 let rows = 5;
 let shown = "";
 let state = null;
 
-function h(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
-    else if (key in node && key !== "list") node[key] = value;
-    else node.setAttribute(key, value);
-  }
-  node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
-  return node;
-}
-
-const money = (pence) => new Intl.NumberFormat("en-GB", {
-  style: "currency", currency: "GBP", minimumFractionDigits: pence % 100 ? 2 : 0,
-}).format(pence / 100).replace("-", "\u2212");
-
-function toast(text) {
-  const note = h("p", {}, text);
-  toasts.append(note);
-  setTimeout(() => note.remove(), 6000);
-}
-
-/** Say what a pressed button is doing, without changing its width. */
-function working(button, text) {
-  const label = button.textContent;
-  button.style.width = `${button.offsetWidth}px`;
-  button.disabled = true;
-  button.textContent = text;
-  return () => { button.disabled = false; button.textContent = label; button.style.width = ""; };
-}
-
-async function act(button, doing, path, body = {}) {
-  const finish = working(button, doing);
-  try {
-    await call(path, body);
-    await refresh();
-  } catch (error) {
-    toast(error.message);
-  } finally {
-    finish();
-  }
-}
-
 const site = (partner, text = partner.name) => (partner.site ? h("a", { href: partner.site, "data-partner": "" }, text) : text);
+
+const isEmpty = () => ![state.owe.entries, state.owed.entries, state.toConfirm, state.waiting, state.refused].some((list) => list.length);
+const add = (className = "") => h("button", { className, onclick: () => openForm(state.partners) }, "Add a debt");
 
 // ---- The one thing to do next ----
 
@@ -89,7 +51,7 @@ function next() {
     const why = { "you declined": "You declined the offer", declined: "Another owner declined" }[c.ending] ?? "The offer ran out of time";
     return panel(h("h2", {}, why), h("p", {}, "No debts were changed."), state.owe.total > 0 && find("Look again"));
   }
-  if (!state.owe.total) return null;
+  if (!state.owe.total) return isEmpty() ? panel(h("h2", {}, "No debts yet"), h("p", {}, "Add one you owe or are owed. It counts once the other business confirms it."), add("dl-main")) : null;
   return panel(h("h2", {}, "Check whether some of this can be cancelled"), find("Find a way out"));
 }
 
@@ -100,12 +62,15 @@ function side(title, { total, entries, more }) {
     h("h2", {}, title),
     h("p", { className: "dl-total" }, money(total)),
     h("ul", { className: "dl-rows" }, entries.map((entry) => h("li", {},
-      h("div", {}, site(entry), h("span", {}, entry.reason ?? "Cancelled in a circle")),
+      h("div", {}, site(entry), h("span", {}, entry.reason ?? "Cancelled in a circle"),
+        entry.asked && h("span", {}, `${money(entry.asked - entry.amount)} taken off${entry.answer ? `: ${entry.answer}` : ""}`)),
       h("b", {}, money(entry.amount))))),
     more && h("button", { onclick: () => { rows += 20; refresh(); } }, "Show more"));
 }
 
-const sentence = (d) => (d.direction === "owe" ? `You owe ${d.name} ${money(d.amount)} for: ${d.reason}` : `${d.name} owes you ${money(d.amount)} for: ${d.reason}`);
+const sentence = (d) => (d.direction === "owe"
+  ? ["You owe ", site(d), ` ${money(d.amount)} for: ${d.reason}`]
+  : [site(d), ` owes you ${money(d.amount)} for: ${d.reason}`]);
 
 function questions() {
   if (!state.toConfirm.length) return null;
@@ -121,72 +86,29 @@ function unconfirmed() {
   return h("section", {}, h("h2", {}, "Waiting for the other business to confirm"), h("ul", { className: "dl-ask" }, state.waiting.map((d) => h("li", {}, h("p", {}, sentence(d))))));
 }
 
-/** A labelled box with its own error, checked when the person leaves it. */
-function field(label, box, problem) {
-  const error = h("span", { className: "dl-error", id: `dl-${box.name}-error`, hidden: true });
-  const check = () => {
-    const text = problem(box.value);
-    error.textContent = text;
-    error.hidden = !text;
-    box.setAttribute("aria-invalid", String(Boolean(text)));
-    return !text;
-  };
-  box.setAttribute("aria-describedby", error.id);
-  box.addEventListener("blur", () => { if (box.value) check(); });
-  box.addEventListener("input", () => { if (!error.hidden) check(); });
-  return { box, check, view: h("label", {}, label, box, error) };
-}
-
-const pounds = (text) => text.replace(/[£,\s]/g, "");
-
-function openForm() {
-  const direction = h("select", { name: "direction" }, h("option", { value: "owe" }, "I owe them"), h("option", { value: "owed" }, "They owe me"));
-  const partner = h("select", { name: "partner" }, state.partners.map((p) => h("option", { value: p.id }, p.name)));
-  const amount = field("Amount in pounds", h("input", { name: "amount", inputMode: "decimal", autocomplete: "off", required: true }),
-    (text) => (/^\d+(\.\d{1,2})?$/.test(pounds(text)) && Number(pounds(text)) > 0 ? "" : "Enter an amount, such as 650 or 650.50."));
-  const reason = field("What it is for", h("input", { name: "reason", maxLength: 120, autocomplete: "off", required: true }),
-    (text) => (text.trim() ? "" : "Say what the debt is for."));
-  const refused = h("p", { className: "dl-error", role: "alert", hidden: true });
-  const save = h("button", { className: "dl-main" }, "Add debt");
-  const dialog = h("dialog", { "aria-labelledby": "dl-add-title", onclose: () => dialog.remove() },
-    h("form", {
-      noValidate: true,
-      onsubmit: async (event) => {
-        event.preventDefault();
-        const wrong = [amount, reason].filter((f) => !f.check());
-        if (wrong.length) { wrong[0].box.focus(); return; }
-        refused.hidden = true;
-        const finish = working(save, "Adding…");
-        try {
-          await call("/api/debts", { direction: direction.value, partner: partner.value, amount: Math.round(Number(pounds(amount.box.value)) * 100), reason: reason.box.value });
-          dialog.close();
-          toast("Debt sent for confirmation");
-          await refresh();
-        } catch (problem) { refused.textContent = problem.message; refused.hidden = false; } finally { finish(); }
-      },
-    },
-    h("h2", { id: "dl-add-title" }, "Add a debt"),
-    h("label", {}, "Business", partner),
-    h("label", {}, "Who owes", direction),
-    amount.view, reason.view, refused,
-    h("div", { className: "dl-actions" }, save, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"))));
-  app.append(dialog);
-  dialog.showModal();
+function turnedDown() {
+  if (!state.refused.length) return null;
+  return h("section", {}, h("h2", {}, "They say this isn't right"), h("ul", { className: "dl-ask" }, state.refused.map((d) => h("li", {},
+    h("p", {}, sentence(d), d.answer && h("span", { className: "dl-why" }, d.answer)),
+    h("button", { onclick: (e) => act(e.currentTarget, "Removing…", `/api/debts/${d.id}/drop`) }, "Remove")))));
 }
 
 function render() {
-  if (app.querySelector("dialog[open]")) { shown = ""; return; }
-  const focused = document.activeElement?.closest("#debtlock button")?.textContent;
+  const focused = document.activeElement?.closest("#dl-top button, #dl-books button")?.textContent;
+  const empty = isEmpty();
+  const first = next();
+  top.replaceChildren(...(first ? [first] : []));
+  top.hidden = !first;
   app.replaceChildren(...[
-    next(), questions(),
-    h("div", { className: "dl-sides" }, side("You are owed", state.owed), side("You owe", state.owe)),
+    questions(), turnedDown(),
+    !empty && h("div", { className: "dl-sides" }, side("You are owed", state.owed), side("You owe", state.owe)),
     unconfirmed(),
-    h("div", { className: "dl-foot" }, h("button", { onclick: openForm }, "Add a debt"), h("p", {}, "Accounts by Debtlock")),
+    h("div", { className: "dl-foot" }, !empty && add(), h("p", {}, "Accounts by Debtlock")),
   ].filter(Boolean));
-  app.setAttribute("aria-busy", "false");
+  page.setAttribute("aria-busy", "false");
   carry(state);
   notice(state);
-  if (focused) [...app.querySelectorAll("button")].find((b) => b.textContent === focused)?.focus();
+  if (focused) [...page.querySelectorAll("#dl-top button, #dl-books button")].find((b) => b.textContent === focused)?.focus();
 }
 
 function show(latest) {
@@ -195,14 +117,21 @@ function show(latest) {
   shown = text;
   state = latest;
   render();
+  document.dispatchEvent(new Event("debtlock:shown"));
 }
 const refresh = async () => show(await call(`/api/state?rows=${rows}`));
 
 async function begin() {
-  const open = await arrive(rows);
-  if (open) return show(open);
-  await call("/api/demo", {});
-  await refresh();
+  let open = await arrive(rows);
+  if (!open) {
+    await call("/api/books", {});
+    open = await call(`/api/state?rows=${rows}`);
+  }
+  const talk = h("section", { id: "dl-talk", "aria-label": "Assistant" });
+  page.replaceChildren(top, talk, app);
+  show(open);
+  startTalk(talk, () => state);
+  document.addEventListener("debtlock:changed", () => refresh().catch((error) => toast(error.message)));
 }
 
 async function poll() {
@@ -211,6 +140,6 @@ async function poll() {
 }
 
 begin().then(poll).catch((error) => {
-  app.setAttribute("aria-busy", "false");
-  app.replaceChildren(h("section", { className: "dl-next" }, h("h2", {}, error.message), h("button", { className: "dl-main", onclick: () => location.reload() }, "Try again")));
+  page.setAttribute("aria-busy", "false");
+  page.replaceChildren(h("section", { className: "dl-next" }, h("h2", {}, error.message), h("button", { className: "dl-main", onclick: () => location.reload() }, "Try again")));
 });

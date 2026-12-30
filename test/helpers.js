@@ -38,9 +38,9 @@ export async function town(firstPort, timing) {
   const kill = (id) => new Promise((resolve) => { running[id].once("exit", resolve); running[id].kill("SIGKILL"); });
   await Promise.all(order.map(start));
 
-  const owner = async (id, demo) => {
+  const owner = async (id, books) => {
     const { site } = address(id);
-    const opened = await fetch(`${site}/api/demo`, { method: "POST", headers: { "Content-Type": "application/json", Origin: site }, body: JSON.stringify(demo ? { demo } : {}) });
+    const opened = await fetch(`${site}/api/books`, { method: "POST", headers: { "Content-Type": "application/json", Origin: site }, body: JSON.stringify(books ? { books } : {}) });
     const cookie = opened.headers.get("set-cookie").split(";")[0];
     const post = async (path, body = {}) => {
       const reply = await fetch(site + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: site, Cookie: cookie }, body: JSON.stringify(body) });
@@ -50,12 +50,21 @@ export async function town(firstPort, timing) {
     const reach = (name) => until(async () => { const s = await state(); return s.circle?.phase === name && s; }, `${id} to reach ${name}`);
     const totals = async () => { const s = await state(); return [s.owe.total / 100, s.owed.total / 100]; };
     const approve = async () => { const s = await reach("offer"); return post(`/api/offers/${s.circle.id}/approve`, { amount: s.circle.amount }); };
-    return { id, demo: (await opened.json()).demo, site, cookie, post, state, reach, totals, approve };
+    return { id, books: (await opened.json()).books, site, cookie, post, state, reach, totals, approve };
   };
-  const owners = async () => {
+  /** Four owners with the same books. Each debt is entered by one side and confirmed by the other. */
+  const owners = async ({ empty = false } = {}) => {
     const bakery = await owner("bakery");
-    const [miller, haulier, caterer] = await Promise.all(["miller", "haulier", "caterer"].map((id) => owner(id, bakery.demo)));
-    return { bakery, miller, haulier, caterer };
+    const [miller, haulier, caterer] = await Promise.all(["miller", "haulier", "caterer"].map((id) => owner(id, bakery.books)));
+    const people = { bakery, miller, haulier, caterer };
+    if (empty) return people;
+    await Promise.all(DEBTS.map(async ([debtor, creditor, amount, reason]) => {
+      await people[debtor].post("/api/debts", { partner: creditor, direction: "owe", amount: amount * 100, reason });
+      const ask = await until(async () => (await people[creditor].state()).toConfirm.find((d) => d.reason === reason), `${creditor} to be asked`);
+      await people[creditor].post(`/api/debts/${ask.id}/confirm`);
+    }));
+    await until(async () => JSON.stringify(await totals(people)) === JSON.stringify(BEFORE), "every debt to be confirmed");
+    return people;
   };
   const read = (id, sql, ...values) => {
     const db = new DatabaseSync(join(data, id, "ledger.db"), { readOnly: true });
@@ -68,6 +77,12 @@ export async function town(firstPort, timing) {
   return { data, address, order, start, kill, owner, owners, read, stop, errors: () => Object.values(running).map((c) => c.errors).join("") };
 }
 
+const DEBTS = [
+  ["bakery", "miller", 520, "Strong white flour, 40 sacks"], ["bakery", "miller", 380, "Rye and spelt flour"],
+  ["miller", "haulier", 740, "Grain collection"], ["miller", "haulier", 460, "Flour deliveries"],
+  ["haulier", "caterer", 650, "Depot open day lunch"],
+  ["caterer", "bakery", 470, "Rolls and loaves for two weddings"], ["caterer", "bakery", 330, "Celebration cakes"],
+];
 export const BEFORE = { bakery: [900, 800], miller: [1200, 900], haulier: [650, 1200], caterer: [800, 650] };
 export const AFTER = { bakery: [250, 150], miller: [550, 250], haulier: [0, 550], caterer: [150, 0] };
 export async function totals(people) {

@@ -10,7 +10,7 @@ import { town, totals, sleep, BEFORE } from "./helpers.js";
 let t, p, millerKey;
 const id = () => randomBytes(18).toString("base64url");
 const deliver = (to, envelope) => fetch(`${t.address(to).peer}/peer/message`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(envelope) }).then((r) => r.status);
-const debt = (extra = {}) => ({ id: randomUUID(), demo: p.bakery.demo, from: "miller", to: "bakery", type: "debt", body: { id: id(), direction: "owe", amount: 100, reason: "Test" }, ...extra });
+const debt = (extra = {}) => ({ id: randomUUID(), books: p.bakery.books, from: "miller", to: "bakery", type: "debt", body: { id: id(), direction: "owe", amount: 100, reason: "Test" }, ...extra });
 
 before(async () => {
   t = await town(4240);
@@ -47,8 +47,8 @@ test("a dishonest partner can't cancel, inflate or unlock anything", async () =>
   await p.caterer.approve();
   await p.haulier.approve();
   await p.miller.reach("offer");
-  const send = (type, body) => deliver("bakery", seal(millerKey, { id: randomUUID(), demo: p.bakery.demo, from: "miller", to: "bakery", type, body }, Date.now()));
-  const [c] = t.read("miller", "SELECT * FROM circles WHERE demo = ?", p.bakery.demo);
+  const send = (type, body) => deliver("bakery", seal(millerKey, { id: randomUUID(), books: p.bakery.books, from: "miller", to: "bakery", type, body }, Date.now()));
+  const [c] = t.read("miller", "SELECT * FROM circles WHERE books = ?", p.bakery.books);
   const later = Date.now() + 1e8;
   await send("promise", { tag: c.in_tag, amount: 1, lock: c.lock, deadline: later });
   await send("promise", { tag: c.in_tag, amount: c.amount, lock: id() + id(), deadline: later });
@@ -60,20 +60,20 @@ test("a dishonest partner can't cancel, inflate or unlock anything", async () =>
   await sleep(200);
   assert.equal((await p.bakery.state()).circle.phase, "waiting");
   assert.deepEqual(await totals(p), BEFORE);
-  assert.equal(t.read("miller", "SELECT secret FROM circles WHERE demo = ?", p.bakery.demo)[0].secret, null, "the secret stays with the starter");
+  assert.equal(t.read("miller", "SELECT secret FROM circles WHERE books = ?", p.bakery.books)[0].secret, null, "the secret stays with the starter");
 });
 
 test("one visitor can't read or change another's books", async () => {
   const site = p.bakery.site;
   const stranger = await t.owner("bakery");
   const post = (path, headers, body = "{}") => fetch(site + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: site, ...headers }, body }).then((r) => r.status);
-  assert.equal((await fetch(`${site}/api/state`)).status, 401);
+  assert.deepEqual(await (await fetch(`${site}/api/state`)).json(), { books: null });
   assert.equal(await post("/api/search", {}), 401);
   assert.equal(await post("/api/search", { Cookie: "debtlock_bakery=aaaaaaaaaaaaaaaaaaaaaaaa" }), 401);
   const { circle, toConfirm } = await p.bakery.state();
   assert.equal((await stranger.post(`/api/offers/${circle.id}/decline`)).status, 409);
   assert.equal((await stranger.post(`/api/debts/${toConfirm[0].id}/confirm`)).status, 409);
-  assert.deepEqual(await stranger.totals(), BEFORE.bakery);
+  assert.deepEqual(await stranger.totals(), [0, 0]);
   assert.equal(await post("/api/search", { Cookie: p.bakery.cookie, Origin: "https://evil.example" }), 403);
   assert.equal(await post("/api/search", { Cookie: p.bakery.cookie, "Content-Type": "text/plain" }), 415);
   assert.equal(await post("/api/debts", { Cookie: p.bakery.cookie }, JSON.stringify({ reason: "x".repeat(20_000) })), 413);

@@ -20,7 +20,7 @@ test("killing any business partway through neither loses nor repeats a cancellat
       await t.start(victim);
       await Promise.all(Object.values(p).map((x) => x.reach("done")));
       assert.deepEqual(await totals(p), AFTER, `after killing the ${victim}`);
-      for (const id of ORDER) assert.equal(t.read(id, "SELECT count(*) AS n FROM receipts WHERE demo = ?", p.bakery.demo)[0].n, 2);
+      for (const id of ORDER) assert.equal(t.read(id, "SELECT count(*) AS n FROM receipts WHERE books = ?", p.bakery.books)[0].n, 2);
     }
   } finally { await t.stop(); }
 });

@@ -1,0 +1,1 @@
+The browser runtime from [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) at commit `7d00d2b`, Apache 2.0 (`LICENSE.txt`). The files are unchanged. The optional LangChain runner is left out because nothing here uses it.

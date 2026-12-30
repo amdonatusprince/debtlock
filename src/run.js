@@ -13,6 +13,7 @@ const app = createBusiness({
   ...settings,
   privateKey: readFileSync(join(folder, "private-key.pem"), "utf8"),
   dataFile: join(folder, "ledger.db"),
+  ai: { key: process.env.GEMINI_API_KEY, ...settings.ai },
   log: (text) => console.error(`[${settings.business.id}] ${text}`),
 });
 await app.listen(settings.port, settings.host);

@@ -2,38 +2,9 @@
   "order": 2,
   "id": "miller",
   "name": "Hollin Mill",
+  "trade": "flour mill, sells flour",
   "partners": [
     "bakery",
     "haulier"
-  ],
-  "debts": [
-    {
-      "id": "sample-bakery-miller-1",
-      "direction": "owed",
-      "partner": "bakery",
-      "amount": 52000,
-      "reason": "Strong white flour, 40 sacks"
-    },
-    {
-      "id": "sample-bakery-miller-2",
-      "direction": "owed",
-      "partner": "bakery",
-      "amount": 38000,
-      "reason": "Rye and spelt flour"
-    },
-    {
-      "id": "sample-miller-haulier-1",
-      "direction": "owe",
-      "partner": "haulier",
-      "amount": 74000,
-      "reason": "Grain collection, November"
-    },
-    {
-      "id": "sample-miller-haulier-2",
-      "direction": "owe",
-      "partner": "haulier",
-      "amount": 46000,
-      "reason": "Flour deliveries, November"
-    }
   ]
 }

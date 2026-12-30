@@ -13,19 +13,15 @@ export async function arrive(rows = 5) {
   const shared = new URLSearchParams(location.hash.slice(1)).get("books");
   if (shared) {
     history.replaceState(null, "", location.pathname);
-    await call("/api/demo", { demo: shared });
+    await call("/api/books", { books: shared });
   }
-  try {
-    return await call(`/api/state?rows=${rows}`);
-  } catch (error) {
-    if (error.status === 401) return null;
-    throw error;
-  }
+  const state = await call(`/api/state?rows=${rows}`);
+  return state.books ? state : null;
 }
 
 /** Keep the same books open when someone follows a link to a partner's website. */
 export function carry(state) {
-  for (const link of document.querySelectorAll("a[data-partner]")) link.hash = `books=${state.demo}`;
+  for (const link of document.querySelectorAll("a[data-partner]")) link.hash = `books=${state.books}`;
 }
 
 /** Say on the site's own Accounts link when something is waiting for the owner. */

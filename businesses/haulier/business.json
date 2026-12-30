@@ -2,31 +2,9 @@
   "order": 3,
   "id": "haulier",
   "name": "Packhorse Haulage",
+  "trade": "haulage firm, sells deliveries and collections",
   "partners": [
     "miller",
     "caterer"
-  ],
-  "debts": [
-    {
-      "id": "sample-miller-haulier-1",
-      "direction": "owed",
-      "partner": "miller",
-      "amount": 74000,
-      "reason": "Grain collection, November"
-    },
-    {
-      "id": "sample-miller-haulier-2",
-      "direction": "owed",
-      "partner": "miller",
-      "amount": 46000,
-      "reason": "Flour deliveries, November"
-    },
-    {
-      "id": "sample-haulier-caterer-1",
-      "direction": "owe",
-      "partner": "caterer",
-      "amount": 65000,
-      "reason": "Depot open day lunch"
-    }
   ]
 }
