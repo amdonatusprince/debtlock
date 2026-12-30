@@ -12,6 +12,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { isAmount, isId } from "./messages.js";
 
 export const MAX_FIRMS = 6;
+const BETTER_OFFER_MS = 1000; // A larger circle can still arrive just after the first.
 const tag = () => randomBytes(18).toString("base64url");
 const hash = (secret) => createHash("sha256").update(secret).digest("base64url");
 
@@ -49,7 +50,27 @@ export class Circles {
     });
   }
 
-  approve(books, id, amount, now) {
+  /** The owner's own rule: approve offers up to this amount without asking. 0 means always ask. */
+  setRule(books, upTo, now) {
+    if (upTo !== 0 && !isAmount(upTo)) throw new Refused("Enter an amount between £0.01 and £1,000,000.");
+    if (upTo === 0) this.store.run("DELETE FROM rules WHERE books = ?", books);
+    else this.store.run("INSERT INTO rules VALUES (?, ?, ?) ON CONFLICT (books) DO UPDATE SET up_to = excluded.up_to, set_at = excluded.set_at", books, upTo, now);
+  }
+  rule(books) { return this.store.get("SELECT up_to FROM rules WHERE books = ?", books)?.up_to ?? 0; }
+
+  /** Approve what owners' rules allow. An offer made before the rule was saved still waits for its owner. */
+  applyRules(now) {
+    const offers = this.store.all(`SELECT c.id, c.books, c.amount FROM circles c JOIN rules r ON r.books = c.books
+      WHERE c.owed = 'none' AND c.ending IS NULL AND c.amount <= r.up_to AND c.created_at >= r.set_at
+        AND (c.role = 'member' OR c.created_at <= ?)`, now - BETTER_OFFER_MS);
+    for (const { id, books, amount } of offers) {
+      try { this.approve(books, id, amount, now, true); } catch (error) {
+        if (!(error instanceof Refused)) throw error; // The debts changed, so it stays with the owner.
+      }
+    }
+  }
+
+  approve(books, id, amount, now, byRule = false) {
     const s = this.store;
     s.tx(() => {
       const c = s.get("SELECT * FROM circles WHERE id = ? AND books = ?", id, books);
@@ -67,8 +88,8 @@ export class Circles {
         deadline = c.owe_deadline - this.graceMs;
         if (deadline <= now) throw new Refused("This offer has run out of time.");
       }
-      s.run("UPDATE circles SET lock = ?, secret = ?, owe = ?, owed = 'promised', owed_deadline = ? WHERE id = ?",
-        lock, secret, c.role === "starter" ? "expected" : "held", deadline, id);
+      s.run("UPDATE circles SET lock = ?, secret = ?, owe = ?, owed = 'promised', owed_deadline = ?, by_rule = ? WHERE id = ?",
+        lock, secret, c.role === "starter" ? "expected" : "held", deadline, byRule ? 1 : 0, id);
       s.send(books, c.debtor, "promise", { tag: c.in_tag, amount: c.amount, lock, deadline }, now);
     });
   }

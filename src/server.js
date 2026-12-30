@@ -171,7 +171,7 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
       };
     };
     const describe = (c) => ({
-      id: c.id, phase: phase(c), role: c.role, amount: c.amount, ending: c.ending,
+      id: c.id, phase: phase(c), role: c.role, amount: c.amount, ending: c.ending, byRule: c.by_rule === 1,
       owe: { ...partner(c.creditor), before: store.balance(books, "owe", c.creditor) + (c.owe === "cut" ? c.amount : 0) },
       owed: { ...partner(c.debtor), before: store.balance(books, "owed", c.debtor) + (c.owed === "cut" ? c.amount : 0) },
       firms: c.role === "starter" ? c.firms : null,
@@ -190,6 +190,7 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
       toConfirm: store.all("SELECT * FROM debts WHERE books = ? AND status = 'to_confirm' ORDER BY created_at LIMIT 10", books).map(row),
       waiting: store.all("SELECT * FROM debts WHERE books = ? AND status = 'waiting' ORDER BY created_at DESC LIMIT 10", books).map(row),
       refused: store.all("SELECT * FROM debts WHERE books = ? AND status = 'refused' AND mine = 1 ORDER BY created_at DESC LIMIT 10", books).map((d) => ({ ...row(d), answer: d.answer })),
+      rule: circles.rule(books),
       searching,
       circle: latest && searching === null ? describe(latest) : null,
     };
@@ -309,6 +310,7 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
       return reply(200, { heardFromThem: theirs !== null, ...compare(ours, theirs) });
     }
     if (path === "/api/search") circles.search(books, now);
+    else if (path === "/api/rule") circles.setRule(books, body.upTo, now);
     else if (path === "/api/debts") addDebt(store, partners, books, body, now);
     else if (action?.[1] === "offers" && action[3] === "approve") circles.approve(books, action[2], body.amount, now);
     else if (action?.[1] === "offers" && action[3] === "decline") circles.decline(books, action[2], now);
@@ -337,7 +339,7 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
   server.headersTimeout = 10_000;
 
   const timers = [
-    setInterval(() => { circles.expire(Date.now()); deliver(); }, 500),
+    setInterval(() => { const now = Date.now(); circles.expire(now); circles.applyRules(now); deliver(); }, 500),
     setInterval(() => { const now = Date.now(); store.clean(now); for (const limit of Object.values(limits)) limit.sweep(now); }, 60_000),
   ];
 

@@ -8,7 +8,7 @@ const FOLDER = join(import.meta.dirname, "..", "agents");
 const read = (name) => readFileSync(join(FOLDER, name), "utf8");
 const json = (value) => JSON.stringify(value, null, 2);
 
-const OWNER_TOOLS = ["read_books", "how_it_works", "start_search", "read_attachment", "draft_debts", "read_our_side", "compare_sides", "draft_reply"];
+const OWNER_TOOLS = ["read_books", "how_it_works", "start_search", "read_attachment", "draft_debts", "draft_rule", "read_our_side", "compare_sides", "draft_reply"];
 export const accountsName = (id) => `${id}_accounts`;
 export const deskName = (id) => `${id}_desk`;
 

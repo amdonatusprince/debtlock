@@ -95,3 +95,39 @@ test("a business only holds debts and partners of its own", async () => {
     for (const { promise } of t.read(id, "SELECT promise FROM circles WHERE promise IS NOT NULL")) assert.ok(!promise.includes(stranger));
   }
 });
+
+test("an owner's rule approves up to its amount, and larger offers still wait", async () => {
+  const p = await t.owners();
+  for (const upTo of [-1, 0.5, "100", null, 1e12]) assert.equal((await p.miller.post("/api/rule", { upTo })).status, 409);
+  await p.bakery.post("/api/rule", { upTo: 65000 });
+  await p.caterer.post("/api/rule", { upTo: 100000 });
+  await p.haulier.post("/api/rule", { upTo: 64999 });
+  await p.bakery.post("/api/search");
+  assert.equal((await p.bakery.reach("waiting")).circle.byRule, true);
+  await p.haulier.reach("offer");
+  await sleep(1200);
+  assert.equal((await p.haulier.state()).circle.phase, "offer", "a penny over the rule waits for the owner");
+  assert.deepEqual(await totals(p), BEFORE);
+  await p.haulier.approve();
+  await p.miller.approve();
+  await Promise.all(Object.values(p).map((x) => x.reach("done")));
+  assert.deepEqual(await totals(p), AFTER);
+  assert.equal((await p.miller.state()).circle.byRule, false);
+});
+
+test("a new rule leaves an offer already on the page alone, and can be taken away", async () => {
+  const p = await t.owners();
+  await p.bakery.post("/api/search");
+  await p.bakery.reach("offer");
+  await sleep(5);
+  await p.bakery.post("/api/rule", { upTo: 100000 });
+  await sleep(1800);
+  assert.equal((await p.bakery.state()).circle.phase, "offer");
+  assert.equal((await p.miller.state()).rule, 0, "a rule belongs to one business");
+  await p.bakery.post("/api/rule", { upTo: 0 });
+  assert.equal((await p.bakery.state()).rule, 0);
+  await p.bakery.post("/api/search");
+  await p.bakery.reach("offer");
+  await sleep(1800);
+  assert.equal((await p.bakery.state()).circle.phase, "offer");
+});

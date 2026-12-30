@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 const DEFAULT_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const MODEL = "gemini-3.8-flash";
 export const MAX_BODY = 3 * 1024 * 1024;
-const MAX_TEXT = 200_000;
+const MAX_TEXT = 60_000;
 const ROLES = new Set(["system", "user", "assistant", "tool"]);
 const PICTURE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
@@ -45,7 +45,7 @@ function rebuild(body) {
   };
 }
 
-export function createAi({ key, url = DEFAULT_URL, perOwner = 300, perAddress = 900, perDay = 3000 }, store, log) {
+export function createAi({ key, url = DEFAULT_URL, perOwner = 150, perAddress = 300, perDay = 500 }, store, log) {
   return async function chat(body, { books, caller }, response, headers, now) {
     if (!key) throw new AiError(503, "The assistant isn't switched on here. Connect your own AI account in AI settings.");
     const request = rebuild(body);

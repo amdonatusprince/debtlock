@@ -7,7 +7,7 @@
             "Who do we owe the most?",
             "We owe a partner £650 for flour, less £40 for broken bags. Draft it.",
             "Is there a way out of what we owe?",
-            "Can you approve the offer for me?"
+            "Never cancel anything over £1,000 without asking me."
         ]
     },
     "llm_config": { "model_name": "gemini-3.8-flash" },
@@ -42,12 +42,13 @@ How to work:
 - The owner tells you about a debt to add, or attached a document: hand it to Reader straight away. Repeat the owner's words exactly, and say if a document is attached. Don't ask questions first.
 - The owner asks whether a bill or amount from another business is right, or says the two sides disagree: hand it to Reconciler. Name the business and repeat what the owner said.
 - The owner wants a way out of a debt, or wants debts cancelled: use the search tool. It asks the owner first.
+- The owner says when to ask them before cancelling: use the rule tool. "Never cancel over an amount without asking" means up to that amount goes ahead without asking, so tell them that in your answer. It only knows one amount for all cancellations. If they want any other kind of rule, say it can't do that.
 - Anything else about their accounts: read their books, then answer.
 - How Debtlock works, whether it is safe, or who sees what: read how it works, then answer.
-When Reader or Reconciler has put a draft on the page, the owner can already see its amounts and buttons. Don't repeat them. Say in one sentence what to check. If the owner named a person and the draft is for a business, ask them to check that is the right business, using both names. If something was left out, name it and say why. If nothing was, don't mention it.
+When a draft has been put on the page, the owner can already see its amounts and buttons. Don't repeat them. Say in one sentence what to check. If the owner named a person and the draft is for a business, ask them to check that is the right business, using both names. If something was left out, name it and say why. If nothing was, don't mention it.
 {voice}
 """,
-            "tools": ["website_read_books", "website_how_it_works", "website_start_search", "Reader", "Reconciler"]
+            "tools": ["website_read_books", "website_how_it_works", "website_start_search", "website_draft_rule", "Reader", "Reconciler"]
         },
         {
             "name": "Reader",

@@ -28,13 +28,14 @@ CREATE TABLE IF NOT EXISTS circles (
   debtor TEXT NOT NULL, creditor TEXT NOT NULL, in_tag TEXT NOT NULL, out_tag TEXT NOT NULL,
   lock TEXT, secret TEXT, promise TEXT,
   owe TEXT NOT NULL, owe_deadline INTEGER, owed TEXT NOT NULL, owed_deadline INTEGER,
-  ending TEXT, created_at INTEGER NOT NULL);
+  ending TEXT, created_at INTEGER NOT NULL, by_rule INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS circles_books ON circles (books, created_at);
 CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, books TEXT NOT NULL, partner TEXT NOT NULL,
   type TEXT NOT NULL, body TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
   next_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rules (books TEXT PRIMARY KEY, up_to INTEGER NOT NULL CHECK (up_to > 0), set_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS ai_calls (day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who));
 `;
 
@@ -47,6 +48,10 @@ export class Store {
     this.db = new DatabaseSync(file);
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 3000;");
     this.db.exec(SCHEMA);
+    // Databases made before owners could set a rule.
+    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('circles') WHERE name = 'by_rule'").get()) {
+      this.db.exec("ALTER TABLE circles ADD COLUMN by_rule INTEGER NOT NULL DEFAULT 0");
+    }
     this.statements = new Map();
     this.depth = 0;
   }
@@ -129,7 +134,7 @@ export class Store {
       const gone = this.all(`SELECT id FROM books WHERE used_at < ? OR (used_at < ?
         AND NOT EXISTS (SELECT 1 FROM debts WHERE debts.books = books.id))`, now - KEEP, now - 2 * DAY);
       for (const { id } of gone) {
-        for (const table of ["sessions", "debts", "receipts", "searches", "routes", "circles", "outbox"]) this.run(`DELETE FROM ${table} WHERE books = ?`, id);
+        for (const table of ["sessions", "debts", "receipts", "searches", "routes", "circles", "outbox", "rules"]) this.run(`DELETE FROM ${table} WHERE books = ?`, id);
         this.run("DELETE FROM books WHERE id = ?", id);
       }
       this.run("DELETE FROM seen WHERE at < ?", now - DAY);

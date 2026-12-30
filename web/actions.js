@@ -4,7 +4,7 @@
 import { call } from "./session.js";
 import { changed } from "./ui.js";
 import { attachment } from "./attach.js";
-import { draftCard, replyCard } from "./cards.js";
+import { draftCard, replyCard, ruleCard } from "./cards.js";
 
 const none = { type: "object", properties: {}, additionalProperties: false };
 const gbp = (pence) => `£${(pence / 100).toFixed(2)}`;
@@ -24,12 +24,17 @@ const LINES = {
   },
 };
 
+/** Read "1,000.50" as whole pence, or null if it isn't a plain number. */
+function toPence(pounds) {
+  const text = pounds.replace(/[£,\s]/g, "");
+  return /^\d{1,7}(\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null;
+}
+
 /** Add up the lines in whole pence. Returns null if any amount isn't a plain number. */
 function addUp(lines) {
   const rows = lines.map(({ what, pounds, kind }) => {
-    const text = pounds.replace(/[£,\s]/g, "");
-    if (!/^\d{1,7}(\.\d{1,2})?$/.test(text)) return null;
-    const pence = Math.round(Number(text) * 100);
+    const pence = toPence(pounds);
+    if (pence === null) return null;
     return { what, pence: kind === "deduction" ? -pence : pence };
   });
   if (rows.includes(null)) return null;
@@ -63,6 +68,7 @@ export async function registerActions(actions) {
         waiting_for_your_answer: s.toConfirm.map(row), waiting_for_them_to_confirm: s.waiting.map(row),
         they_say_not_right: s.refused.map((d) => row(d) + (d.answer ? `. They said: ${d.answer}` : "")),
         circle: s.circle && { state: phases[s.circle.phase], amount: gbp(s.circle.amount), takes_off_what_you_owe: s.circle.owe.name, takes_off_what_you_are_owed: s.circle.owed.name },
+        approval_rule: s.rule ? `Cancellations up to ${gbp(s.rule)} go ahead without asking. Larger ones wait for the owner.` : "Every cancellation waits for the owner.",
         note: "Only debts both businesses confirmed are in the totals.",
       };
     },
@@ -75,10 +81,10 @@ export async function registerActions(actions) {
     execute: () => ({
       circle: "Sometimes businesses owe each other in a circle: A owes B, B owes C, C owes A. The smallest debt in the circle can come off every debt in it. Everyone ends up exactly as well off as before, and no money moves.",
       finding: "When an owner presses Find a way out, their site asks the businesses they owe, which ask the businesses they owe, up to six businesses. It finds a circle only if one exists.",
-      approval: "Nothing changes unless every owner in the circle approves. If anyone declines or time runs out, no debt changes. All the debts drop, or none do.",
+      approval: "Nothing changes unless every owner in the circle approves. An owner can save a rule that approves cancellations up to an amount they choose. Fixed code applies it, never the AI. Without a rule, every one waits for the owner. If anyone declines or time runs out, no debt changes. All the debts drop, or none do.",
       confirmation: "A debt counts only after both businesses confirm it, so nobody can invent one.",
       privacy: "A direct partner sees only the debts you share, that a search passed through, and the most it could clear. Others in the circle see only the amount being cancelled. Nobody sees all the books.",
-      assistant: "The assistant can read your books, draft debts and replies, and ask to start a search. It can't confirm, approve, decline or change a debt. Those buttons are yours.",
+      assistant: "The assistant can read your books, draft debts, replies and an approval rule, and ask to start a search. It can't confirm, approve, decline or change a debt. Those buttons are yours.",
       ai_and_your_data: "What you type and attach, and the parts of your books needed to answer, go to the AI provider named in AI settings. You can connect your own account there.",
     }),
   });
@@ -93,7 +99,11 @@ export async function registerActions(actions) {
       for (let wait = 0; wait < 12; wait += 1) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         const s = await books();
-        if (s.circle?.phase === "offer") { changed(); return { ok: true, found: `A circle that could cancel ${gbp(s.circle.amount)}. The offer is on the page for the owner to approve or decline.` }; }
+        if (s.searching === null && s.circle && s.circle.phase !== "ended") {
+          changed();
+          const next = s.circle.amount <= s.rule ? "The owner's rule approves it, so it only needs the other owners." : "The offer is on the page for the owner to approve or decline.";
+          return { ok: true, found: `A circle that could cancel ${gbp(s.circle.amount)}. ${next}` };
+        }
         if (s.searching === "none") break;
       }
       changed();
@@ -146,6 +156,22 @@ export async function registerActions(actions) {
           return { business: nameOf(d.business), who_owes: d.who_owes, total: gbp(sums[i].total), ...(same ? { warning: `An entry for the same amount is already waiting: ${same.reason}` } : {}) };
         }),
       };
+    },
+  });
+
+  actions.register({
+    name: "draft_rule",
+    description: "Put a draft approval rule on the page: which cancellations may go ahead without asking the owner. The only rule there is sets one amount for each cancellation. Nothing changes until the owner presses Save rule.",
+    effect: "write",
+    inputSchema: {
+      type: "object", additionalProperties: false, required: ["pounds"],
+      properties: { pounds: { type: "string", maxLength: 14, description: "Cancellations up to this amount go ahead without asking, such as '1000'. '0' means always ask." } },
+    },
+    execute({ pounds }) {
+      const upTo = toPence(pounds);
+      if (upTo === null || upTo > 100_000_000) return refused("That wasn't an amount between £0 and £1,000,000. No draft was made.");
+      ruleCard(upTo);
+      return { ok: true, draft: upTo ? `Up to ${gbp(upTo)} without asking. Larger ones ask.` : "Always ask." };
     },
   });
 

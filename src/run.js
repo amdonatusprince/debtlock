@@ -9,11 +9,17 @@ if (!folder) {
   process.exit(2);
 }
 const settings = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
+/** The most AI calls this business makes in a day. A setting that isn't a whole number stops the start. */
+function dailyCalls(text) {
+  if (!text) return undefined;
+  if (!/^\d{1,7}$/.test(text)) throw new Error("AI_DAILY_CALLS must be a whole number.");
+  return Number(text);
+}
 const app = createBusiness({
   ...settings,
   privateKey: readFileSync(join(folder, "private-key.pem"), "utf8"),
   dataFile: join(folder, "ledger.db"),
-  ai: { key: process.env.GEMINI_API_KEY, ...settings.ai },
+  ai: { key: process.env.GEMINI_API_KEY, perDay: dailyCalls(process.env.AI_DAILY_CALLS), ...settings.ai },
   log: (text) => console.error(`[${settings.business.id}] ${text}`),
 });
 await app.listen(settings.port, settings.host);

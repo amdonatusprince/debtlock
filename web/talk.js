@@ -9,7 +9,7 @@ import { h, money, toast } from "./ui.js";
 const DOING = {
   Reader: "Reading what you sent", Reconciler: "Checking both sides",
   website_read_books: "Looking at your books", website_how_it_works: "Looking that up", website_start_search: "Asking the businesses you owe",
-  website_read_attachment: "Reading your document", website_draft_debts: "Drafting", website_read_our_side: "Reading your side",
+  website_read_attachment: "Reading your document", website_draft_debts: "Drafting", website_draft_rule: "Drafting a rule", website_read_our_side: "Reading your side",
   website_compare_sides: "Comparing both sides", website_draft_reply: "Drafting a reply",
 };
 

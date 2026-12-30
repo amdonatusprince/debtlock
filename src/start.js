@@ -12,7 +12,7 @@ const folders = setup(join(import.meta.dirname, "..", "data"), (id) => {
   const port = first + order.indexOf(id);
   return { port, host: "127.0.0.1", site: `http://${id}.localhost:${port}`, peer: `http://127.0.0.1:${port}` };
 });
-const children = folders.map(({ folder }) => spawn(process.execPath, [join(import.meta.dirname, "run.js"), folder], { stdio: "inherit", env: { PATH: process.env.PATH, GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? "" } }));
+const children = folders.map(({ folder }) => spawn(process.execPath, [join(import.meta.dirname, "run.js"), folder], { stdio: "inherit", env: { PATH: process.env.PATH, GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? "", AI_DAILY_CALLS: process.env.AI_DAILY_CALLS ?? "" } }));
 let stopping = false;
 const stop = (code) => {
   if (stopping) return;

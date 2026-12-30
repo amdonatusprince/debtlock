@@ -54,6 +54,8 @@
 .dl-rows a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .dl-ask li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-block: 16px; border-top: 1px solid var(--own-line); }
 .dl-ask li > p { flex: 1 1 260px; overflow-wrap: anywhere; }
+.dl-rule { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.dl-rule > div { flex: 1 1 260px; }
 .dl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .dl-foot p { color: var(--own-quiet); }
 

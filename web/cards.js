@@ -48,6 +48,20 @@ export function replyCard({ debt, amount, why, replaces }) {
   return addToLog(card);
 }
 
+export function ruleCard(upTo) {
+  const card = h("div", { className: "dl-card", role: "group", "aria-label": "Draft rule" },
+    h("p", { className: "dl-card-title" }, upTo ? `Go ahead without asking, up to ${money(upTo)}` : "Always ask before cancelling"),
+    h("p", {}, upTo ? "This covers each cancellation. Larger ones wait for you." : "Every cancellation waits for you to approve it."),
+    h("div", { className: "dl-actions" },
+      h("button", {
+        onclick: async (e) => {
+          if (await act(e.currentTarget, "Saving…", "/api/rule", { upTo })) finish(card, upTo ? `Rule saved: up to ${money(upTo)} without asking.` : "Rule saved: always ask.");
+        },
+      }, "Save rule"),
+      h("button", { onclick: () => card.remove() }, "Discard")));
+  return addToLog(card);
+}
+
 /** Ask the owner something the assistant is waiting on. Resolves with the value of the button pressed. */
 export function askCard({ title, text, yes, no }) {
   return new Promise((resolve) => {

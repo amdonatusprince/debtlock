@@ -2,7 +2,7 @@
 import { arrive, call, carry, notice } from "./session.js";
 import { circle as drawCircle } from "./circle.js";
 import { act, h, money, toast } from "./ui.js";
-import { openForm } from "./form.js";
+import { openForm, openRule } from "./form.js";
 import { startTalk } from "./talk.js";
 
 const page = document.querySelector("#debtlock");
@@ -43,10 +43,10 @@ function next() {
   }
   if (c?.phase === "waiting" || c?.phase === "finishing") {
     return panel(picture(c.phase === "waiting" ? "waiting for approval" : "being cancelled", "open"),
-      h("h2", {}, "You approved"),
+      h("h2", {}, c.byRule ? "Approved by your rule" : "You approved"),
       c.phase === "waiting" && h("p", {}, "The offer went to ", site(c.owed), "."));
   }
-  if (c?.phase === "done") return panel(picture("cancelled", "closed"), change(c), state.owe.total > 0 && find("Find another way out"));
+  if (c?.phase === "done") return panel(picture("cancelled", "closed"), change(c), c.byRule && h("p", {}, "Approved by your rule."), state.owe.total > 0 && find("Find another way out"));
   if (c?.phase === "ended") {
     const why = { "you declined": "You declined the offer", declined: "Another owner declined" }[c.ending] ?? "The offer ran out of time";
     return panel(h("h2", {}, why), h("p", {}, "No debts were changed."), state.owe.total > 0 && find("Look again"));
@@ -93,6 +93,13 @@ function turnedDown() {
     h("button", { onclick: (e) => act(e.currentTarget, "Removing…", `/api/debts/${d.id}/drop`) }, "Remove")))));
 }
 
+function approvals() {
+  return h("section", { className: "dl-rule" }, h("div", {},
+    h("h2", {}, "Approval rule"),
+    h("p", {}, state.rule ? `Cancellations up to ${money(state.rule)} go ahead without asking you. Larger ones wait for you.` : "Every cancellation waits for you to approve it.")),
+  h("button", { onclick: () => openRule(state.rule) }, state.rule ? "Change rule" : "Set a rule"));
+}
+
 function render() {
   const focused = document.activeElement?.closest("#dl-top button, #dl-books button")?.textContent;
   const empty = isEmpty();
@@ -103,6 +110,7 @@ function render() {
     questions(), turnedDown(),
     !empty && h("div", { className: "dl-sides" }, side("You are owed", state.owed), side("You owe", state.owe)),
     unconfirmed(),
+    !empty && approvals(),
     h("div", { className: "dl-foot" }, !empty && add(), h("p", {}, "Accounts by Debtlock")),
   ].filter(Boolean));
   page.setAttribute("aria-busy", "false");
