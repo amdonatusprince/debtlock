@@ -55,6 +55,7 @@ test("a dishonest partner can't cancel, inflate or unlock anything", async () =>
   await send("promise", { tag: c.in_tag, amount: c.amount, lock: c.lock, deadline: Date.now() + 1000 });
   await send("release", { tag: c.in_tag, secret: id() });
   await send("receipt", { tag: c.in_tag, amount: c.amount });
+  await send("receipt", { tag: c.in_tag, amount: c.amount, slip: { payload: "{}", signature: "x" } });
   await send("search", { search: id(), tag: id(), max: -5, firms: 1 });
   await send("search", { search: id(), tag: id(), max: 1e300, firms: "4" });
   await sleep(200);

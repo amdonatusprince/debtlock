@@ -10,15 +10,15 @@
 #dl-books { display: grid; gap: inherit; min-width: 0; }
 #debtlock h2, #debtlock h3, #debtlock p, #debtlock ul { margin: 0; padding: 0; }
 #debtlock ul { list-style: none; }
-#debtlock button {
+#debtlock button, #debtlock .dl-button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px;
-  font: inherit; font-weight: 600; cursor: pointer; color: var(--own-ink); background: var(--own-wash); border: 0; border-radius: var(--own-round);
+  font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; color: var(--own-ink); background: var(--own-wash); border: 0; border-radius: var(--own-round);
   transition: background-color .18s ease-out, transform .18s ease-out;
 }
-#debtlock button.dl-main { color: var(--own-on-brand); background: var(--own-brand); }
-#debtlock button:hover { background: var(--own-wash-over); }
-#debtlock button.dl-main:hover { background: var(--own-brand-over); }
-#debtlock button:active { transform: translateY(2px); }
+#debtlock button.dl-main, #debtlock a.dl-main { color: var(--own-on-brand); background: var(--own-brand); }
+#debtlock button:hover, #debtlock .dl-button:hover { background: var(--own-wash-over); }
+#debtlock button.dl-main:hover, #debtlock a.dl-main:hover { background: var(--own-brand-over); }
+#debtlock button:active, #debtlock .dl-button:active { transform: translateY(2px); }
 #debtlock button:disabled { cursor: progress; transform: none; }
 #debtlock :focus-visible { outline: 3px solid var(--own-brand); outline-offset: 3px; }
 
@@ -95,6 +95,16 @@
 .dl-ideas { display: flex; flex-wrap: wrap; gap: 0 20px; }
 #debtlock .dl-ideas button { min-height: 44px; padding: 0; background: none; font-weight: 400; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 #debtlock .dl-ideas button:hover { text-decoration-thickness: 2px; }
+/* A receipt */
+.dl-receipt { display: grid; gap: 32px; width: min(100%, 640px); margin-inline: var(--dl-side, auto); }
+.dl-receipt .dl-change { width: 100%; }
+.dl-receipt dl { display: grid; gap: 16px; margin: 0; }
+.dl-receipt dt { font-weight: 600; }
+.dl-receipt dd { margin: 0; color: var(--own-quiet); overflow-wrap: anywhere; }
+@media print {
+  header nav, .dl-actions, .dl-foot, #dl-toasts { display: none !important; }
+  body { background: none !important; padding-top: 0 !important; }
+}
 .dl-skeleton { min-height: 480px; background: var(--own-wash); border-radius: var(--own-round); }
 a[data-accounts] { position: relative; }
 a[data-accounts] b { position: absolute; left: calc(100% + 3px); top: 0; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; font: 700 14px/1 system-ui, sans-serif; color: #fff; background: #b3261e; border-radius: 12px; }
@@ -104,7 +114,7 @@ a[data-accounts] b { position: absolute; left: calc(100% + 3px); top: 0; display
   .dl-wide { display: none !important; }
   .dl-small { display: block !important; max-width: 400px; margin-inline: auto; }
   .dl-next .dl-actions, .dl-next > button { width: 100%; }
-  .dl-next .dl-actions button { flex: 1 1 100%; }
+  .dl-next .dl-actions button, .dl-next .dl-actions .dl-button { flex: 1 1 100%; }
   a[data-accounts] b { left: auto; right: -14px; top: -4px; }
 }
 @media (prefers-reduced-motion: reduce) { .dl-debt, #debtlock button { transition: none; } #debtlock button:active { transform: none; } }

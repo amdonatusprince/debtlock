@@ -19,9 +19,12 @@ const hash = (secret) => createHash("sha256").update(secret).digest("base64url")
 export class Refused extends Error {}
 
 export class Circles {
-  constructor(store, partners, { graceMs = 60 * 60 * 1000, approveMs = 24 * 60 * 60 * 1000 } = {}) {
+  /** sign and check are for slips: what each side signs when a debt is cut. */
+  constructor(store, partners, { sign, check, graceMs = 60 * 60 * 1000, approveMs = 24 * 60 * 60 * 1000 } = {}) {
     this.store = store;
     this.partners = Object.keys(partners);
+    this.sign = sign;
+    this.check = check;
     this.graceMs = graceMs;
     this.approveMs = approveMs;
   }
@@ -161,7 +164,7 @@ export class Circles {
       // Every promise is in place. Reveal the secret only if there is still time to use it.
       if (c.owe !== "expected" || c.lock !== lock || c.amount !== amount || deadline - this.graceMs / 2 <= now) return;
       s.run("UPDATE circles SET owe = 'claimed', owe_deadline = ?, promise = ? WHERE id = ?", deadline, JSON.stringify(envelope), c.id);
-      s.send(books, from, "release", { tag: outTag, secret: c.secret }, now);
+      s.send(books, from, "release", { tag: outTag, secret: c.secret, slip: this.owedSlip({ ...c, books }, now) }, now);
       return;
     }
     if (c) return;
@@ -175,26 +178,33 @@ export class Circles {
       randomUUID(), books, amount, route.debtor, from, route.in_tag, outTag, lock, JSON.stringify(envelope), deadline, now);
   }
 
-  onRelease(books, from, { tag: inTag, secret }, envelope, now) {
+  /** Our signature that a creditor cut what we owe. */
+  owedSlip(c, now) {
+    return this.sign({ creditor: c.creditor, amount: c.amount, left: this.store.balance(c.books, "owe", c.creditor) - c.amount, circle: c.lock }, now);
+  }
+
+  onRelease(books, from, { tag: inTag, secret, slip }, envelope, now) {
     const s = this.store;
     const c = s.get("SELECT * FROM circles WHERE books = ? AND in_tag = ? AND debtor = ? AND lock IS NOT NULL", books, inTag, from);
     if (!c || !isId(secret) || hash(secret) !== c.lock || c.owed === "cut") return;
     if (c.owed !== "promised" || now > c.owed_deadline) return void s.send(books, from, "late", { tag: inTag }, now);
+    if (!this.check(slip, { by: from, debtor: from, amount: c.amount, circle: c.lock })) return;
     s.run("UPDATE circles SET owed = 'cut', secret = ? WHERE id = ?", secret, c.id);
-    this.record(c, "owed", from, envelope, now);
-    s.send(books, from, "receipt", { tag: inTag, amount: c.amount }, now);
+    this.record(c, "owed", from, envelope, slip, now);
+    const ours = this.sign({ debtor: from, amount: c.amount, left: s.balance(books, "owed", from), circle: c.lock }, now);
+    s.send(books, from, "receipt", { tag: inTag, amount: c.amount, slip: ours }, now);
     if (c.owe === "held") {
       s.run("UPDATE circles SET owe = 'claimed' WHERE id = ?", c.id);
-      s.send(books, c.creditor, "release", { tag: c.out_tag, secret }, now);
+      s.send(books, c.creditor, "release", { tag: c.out_tag, secret, slip: this.owedSlip(c, now) }, now);
     }
   }
 
-  onReceipt(books, from, { tag: outTag, amount }, envelope, now) {
+  onReceipt(books, from, { tag: outTag, amount, slip }, envelope, now) {
     const s = this.store;
     const c = s.get("SELECT * FROM circles WHERE books = ? AND out_tag = ? AND creditor = ? AND owe = 'claimed'", books, outTag, from);
-    if (!c || amount !== c.amount) return;
+    if (!c || amount !== c.amount || !this.check(slip, { by: from, creditor: from, amount, circle: c.lock })) return;
     s.run("UPDATE circles SET owe = 'cut' WHERE id = ?", c.id);
-    this.record(c, "owe", from, envelope, now);
+    this.record(c, "owe", from, envelope, slip, now);
   }
 
   onLate(books, from, { tag: outTag }) {
@@ -210,8 +220,9 @@ export class Circles {
     if (c.role === "member") s.send(books, c.creditor, "decline", { tag: c.out_tag }, now);
   }
 
-  record(c, direction, partner, envelope, now) {
-    this.store.run("INSERT INTO receipts VALUES (?, ?, ?, ?, ?, ?, ?)", c.books, c.id, direction, partner, c.amount, JSON.stringify(envelope), now);
+  record(c, direction, partner, envelope, slip, now) {
+    this.store.run("INSERT INTO receipts (books, circle, direction, partner, amount, proof, slip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      c.books, c.id, direction, partner, c.amount, JSON.stringify(envelope), JSON.stringify({ payload: slip.payload, signature: slip.signature }), now);
   }
 
   /** Free anything promised to a circle that never finished. */

@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS debts (
 CREATE TABLE IF NOT EXISTS receipts (
   books TEXT NOT NULL, circle TEXT NOT NULL, direction TEXT NOT NULL, partner TEXT NOT NULL,
   amount INTEGER NOT NULL CHECK (amount > 0), proof TEXT NOT NULL, created_at INTEGER NOT NULL,
+  slip TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (books, circle, direction));
 CREATE TABLE IF NOT EXISTS searches (
   id TEXT PRIMARY KEY, books TEXT NOT NULL, batch TEXT NOT NULL, creditor TEXT NOT NULL,
@@ -48,12 +49,16 @@ export class Store {
     this.db = new DatabaseSync(file);
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 3000;");
     this.db.exec(SCHEMA);
-    // Databases made before owners could set a rule.
-    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('circles') WHERE name = 'by_rule'").get()) {
-      this.db.exec("ALTER TABLE circles ADD COLUMN by_rule INTEGER NOT NULL DEFAULT 0");
-    }
+    // Columns added since the first databases were made.
+    this.addColumn("circles", "by_rule", "INTEGER NOT NULL DEFAULT 0");
+    this.addColumn("receipts", "slip", "TEXT NOT NULL DEFAULT ''");
     this.statements = new Map();
     this.depth = 0;
+  }
+
+  addColumn(table, name, type) {
+    if (this.db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`).get(name)) return;
+    this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
 
   prepare(sql) {

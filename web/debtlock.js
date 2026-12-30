@@ -14,6 +14,7 @@ let state = null;
 
 const site = (partner, text = partner.name) => (partner.site ? h("a", { href: partner.site, "data-partner": "" }, text) : text);
 
+const receiptOf = (circle) => `/receipt?circle=${encodeURIComponent(circle)}`;
 const isEmpty = () => ![state.owe.entries, state.owed.entries, state.toConfirm, state.waiting, state.refused].some((list) => list.length);
 const add = (className = "") => h("button", { className, onclick: () => openForm(state.partners) }, "Add a debt");
 
@@ -28,7 +29,7 @@ function change(c) {
 
 function next() {
   const { circle: c, searching } = state;
-  const find = (label) => h("button", { className: "dl-main", onclick: (e) => act(e.currentTarget, "Looking…", "/api/search") }, label);
+  const find = (label, className = "dl-main") => h("button", { className, onclick: (e) => act(e.currentTarget, "Looking…", "/api/search") }, label);
   const panel = (...children) => h("section", { className: "dl-next" }, ...children);
   const picture = (caption, look) => drawCircle({ ...c, money, caption, state: look });
 
@@ -46,7 +47,10 @@ function next() {
       h("h2", {}, c.byRule ? "Approved by your rule" : "You approved"),
       c.phase === "waiting" && h("p", {}, "The offer went to ", site(c.owed), "."));
   }
-  if (c?.phase === "done") return panel(picture("cancelled", "closed"), change(c), c.byRule && h("p", {}, "Approved by your rule."), state.owe.total > 0 && find("Find another way out"));
+  if (c?.phase === "done") return panel(picture("cancelled", "closed"), change(c), c.byRule && h("p", {}, "Approved by your rule."),
+    h("div", { className: "dl-actions" },
+      h("a", { className: "dl-button dl-main", href: receiptOf(c.id) }, "See receipt"),
+      state.owe.total > 0 && find("Find another way out", "")));
   if (c?.phase === "ended") {
     const why = { "you declined": "You declined the offer", declined: "Another owner declined" }[c.ending] ?? "The offer ran out of time";
     return panel(h("h2", {}, why), h("p", {}, "No debts were changed."), state.owe.total > 0 && find("Look again"));
@@ -62,7 +66,7 @@ function side(title, { total, entries, more }) {
     h("h2", {}, title),
     h("p", { className: "dl-total" }, money(total)),
     h("ul", { className: "dl-rows" }, entries.map((entry) => h("li", {},
-      h("div", {}, site(entry), h("span", {}, entry.reason ?? "Cancelled in a circle"),
+      h("div", {}, site(entry), h("span", {}, entry.reason ?? h("a", { href: receiptOf(entry.circle) }, "Cancelled in a circle")),
         entry.asked && h("span", {}, `${money(entry.asked - entry.amount)} taken off${entry.answer ? `: ${entry.answer}` : ""}`)),
       h("b", {}, money(entry.amount))))),
     more && h("button", { onclick: () => { rows += 20; refresh(); } }, "Show more"));
@@ -111,7 +115,7 @@ function render() {
     !empty && h("div", { className: "dl-sides" }, side("You are owed", state.owed), side("You owe", state.owe)),
     unconfirmed(),
     !empty && approvals(),
-    h("div", { className: "dl-foot" }, !empty && add(), h("p", {}, "Accounts by Debtlock")),
+    h("div", { className: "dl-foot" }, !empty && add(), h("p", {}, "Accounts by ", site({ name: "Debtlock", site: state.home }))),
   ].filter(Boolean));
   page.setAttribute("aria-busy", "false");
   carry(state);

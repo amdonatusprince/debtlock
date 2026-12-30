@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debtlock: small businesses cancel debts they owe each other</title>
+<meta name="description" content="Debtlock finds circles of debt between small businesses and cancels them, with no money moving.">
+<meta name="theme-color" content="#b4e6cc">
+<meta property="og:title" content="Debtlock">
+<meta property="og:description" content="Your customer can’t pay you until someone pays them. Debtlock cancels what you owe each other in a circle.">
+<meta property="og:image" content="{{site}}/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/home.js"></script>
+<script type="module" src="/check.js"></script>
+</head>
+<body>
+<header>
+  <a class="name" href="/" aria-current="page">Debtlock</a>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#check">Check a receipt</a></nav>
+</header>
+<main>
+<section class="top">
+  <div class="words">
+    <h1>Your customer can’t pay you until someone pays them</h1>
+    <p>That’s debtlock. When businesses owe each other in a circle, the same amount can come off every debt.</p>
+    <div class="next" id="next" aria-live="polite" aria-busy="true"></div>
+  </div>
+  <div class="ring" id="ring"></div>
+</section>
+<section class="how" id="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><h3>Both sides confirm each debt</h3><p>Type it, or attach the invoice. A debt counts only when the other business agrees.</p></li>
+    <li><h3>One owner looks for a way out</h3><p>Their website asks the businesses they owe, which ask the businesses they owe, until the question comes back.</p></li>
+    <li><h3>Every owner approves</h3><p>Then all the debts drop together. If anyone says no, nothing changes.</p></li>
+  </ol>
+  <p class="aside">Each business sees only its own books. Only someone who opens all four, as you can here, sees the whole circle.</p>
+</section>
+<section class="check" id="check">
+  <div>
+    <h2>Check a receipt</h2>
+    <p>Each receipt is signed by the businesses on the other side of the debt. Choose one to see whether it is genuine. It stays on your device.</p>
+  </div>
+  <div>
+    <label class="button" for="file">Choose receipt</label>
+    <input id="file" type="file" accept=".json,application/json">
+    <div id="result" aria-live="polite"></div>
+  </div>
+</section>
+</main>
+<footer><p>Debtlock</p><a href="https://github.com/amdonatusprince/debtlock">Source code on GitHub</a></footer>
+<noscript>Turn on JavaScript to see the circle.</noscript>
+</body>
+</html>

@@ -1,8 +1,9 @@
 // One business: its website, private ledger and link to its direct trading partners.
 import { createServer } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
-import { extname, join } from "node:path";
+import { join } from "node:path";
+import { HEADERS, cacheFor, listFiles, policy } from "./files.js";
+import { readSlip, receipt, signSlip } from "./receipts.js";
 import { Store, KEEP } from "./store.js";
 import { agentFiles } from "./agents.js";
 import { AiError, MAX_BODY, createAi } from "./ai.js";
@@ -14,23 +15,8 @@ const ROWS = 5;
 const MAX_ROWS = 200;
 const SEARCH_WAIT = 4000;
 const WEB = join(import.meta.dirname, "..", "web");
-const TYPES = {
-  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
-  ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg",
-};
 // Where an owner's own AI account may live. The page may contact these and direct partners, nothing else.
 const AI_ACCOUNTS = ["https://api.otari.ai", "https://eu.api.otari.ai", "https://generativelanguage.googleapis.com", "https://api.openai.com", "https://openrouter.ai"];
-const policy = ({ connect = [], frames = [], framed = false }) => [
-  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "font-src 'self'", `connect-src 'self' ${connect.join(" ")}`.trim(),
-  ...(frames.length ? [`frame-src ${frames.join(" ")}`] : []), "form-action 'self'", "base-uri 'none'", `frame-ancestors ${framed ? "*" : "'none'"}`,
-].join("; ");
-const HEADERS = {
-  "Content-Security-Policy": policy({}),
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
-  "Cross-Origin-Opener-Policy": "same-origin",
-};
 const pounds = (pence) => `£${(pence / 100).toFixed(2)}`;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -65,11 +51,16 @@ async function readJson(request, limit = 16 * 1024) {
 
 /**
  * business: its public details. partners: only the businesses it trades with, with their public keys.
+ * home: Debtlock's own website, which may watch these books when their owner opens it.
  * pages: the folder with the business's own website. Debtlock adds its files under /debtlock/.
  */
-export function createBusiness({ business, partners, pages, site, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, log = () => {} }) {
+export function createBusiness({ business, partners, pages, site, home = null, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, log = () => {} }) {
   const store = new Store(dataFile);
-  const circles = new Circles(store, partners, { graceMs, approveMs });
+  const circles = new Circles(store, partners, {
+    graceMs, approveMs,
+    sign: (facts, now) => signSlip(privateKey, { by: business.id, debtor: business.id, creditor: business.id, ...facts }, now),
+    check: (slip, facts) => readSlip(slip, partners[facts.by].publicKey, { debtor: business.id, creditor: business.id, ...facts }) !== null,
+  });
   const chat = createAi(ai, store, log);
   const cookieName = `debtlock_${business.id}`;
   const secure = site.startsWith("https:");
@@ -160,13 +151,13 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
     const side = (direction) => {
       // Confirmed debts, then what circles have taken off them.
       const entries = store.all(`
-        SELECT 'debt' AS kind, partner, reason, amount, asked, answer, created_at AS at, rowid AS n FROM debts WHERE books = ?1 AND direction = ?2 AND status = 'confirmed'
+        SELECT 'debt' AS kind, partner, reason, amount, asked, answer, NULL AS circle, created_at AS at, rowid AS n FROM debts WHERE books = ?1 AND direction = ?2 AND status = 'confirmed'
         UNION ALL
-        SELECT 'cut', partner, NULL, -amount, NULL, NULL, created_at, rowid FROM receipts WHERE books = ?1 AND direction = ?2
+        SELECT 'cut', partner, NULL, -amount, NULL, NULL, circle, created_at, rowid FROM receipts WHERE books = ?1 AND direction = ?2
         ORDER BY kind DESC, at, n LIMIT ?3`, books, direction, rows + 1);
       return {
         total: business.partners.reduce((sum, id) => sum + store.balance(books, direction, id), 0),
-        entries: entries.slice(0, rows).map((e) => ({ ...partner(e.partner), reason: e.reason, amount: e.amount, asked: e.asked, answer: e.answer })),
+        entries: entries.slice(0, rows).map((e) => ({ ...partner(e.partner), reason: e.reason, amount: e.amount, asked: e.asked, answer: e.answer, circle: e.circle })),
         more: entries.length > rows,
       };
     };
@@ -184,7 +175,7 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
     }
     const row = (d) => ({ id: d.id, direction: d.direction, partner: d.partner, ...partner(d.partner), amount: d.amount, reason: d.reason });
     return {
-      books,
+      books, home, id: business.id,
       owe: side("owe"), owed: side("owed"),
       partners: business.partners.map((id) => ({ id, ...partner(id), owe: store.balance(books, "owe", id), owed: store.balance(books, "owed", id) })),
       toConfirm: store.all("SELECT * FROM debts WHERE books = ? AND status = 'to_confirm' ORDER BY created_at LIMIT 10", books).map(row),
@@ -196,25 +187,26 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
     };
   }
 
+  /** What Debtlock's own page draws: balances and progress, with no reasons or notes. */
+  function watch(books) {
+    const { partners: all, toConfirm, searching, circle } = view(books, 1);
+    const c = circle && store.get("SELECT * FROM circles WHERE id = ?", circle.id);
+    return {
+      owe: Object.fromEntries(all.map((p) => [p.id, p.owe])), owed: Object.fromEntries(all.map((p) => [p.id, p.owed])),
+      toConfirm: toConfirm.length, searching,
+      changedAt: store.get("SELECT max(created_at) AS at FROM debts WHERE books = ?", books).at ?? 0,
+      circle: c && { id: c.id, phase: circle.phase, amount: c.amount, starter: c.role === "starter", owe: c.creditor, owed: c.debtor, reference: c.lock?.slice(0, 8) ?? null, at: c.created_at },
+    };
+  }
+
   // ---- Requests ----
 
   // Every public file is listed once at the start, so no request can name any other file.
   const files = new Map();
-  const add = (folder, prefix) => {
-    for (const name of readdirSync(folder)) {
-      const type = TYPES[extname(name)];
-      if (!type) continue;
-      let data = readFileSync(join(folder, name));
-      if (type.startsWith("text/html")) {
-        data = data.toString("utf8").replaceAll("{{site}}", site).replace(/\{\{site:(\w+)\}\}/g, (_, id) => partners[id].site);
-      }
-      const path = prefix + (name === "index.html" ? "" : name.replace(/\.html$/, ""));
-      files.set(path, { data, type });
-    }
-  };
+  const fill = (html) => html.replaceAll("{{site}}", site).replace(/\{\{site:(\w+)\}\}/g, (_, id) => partners[id].site);
   for (const [path, file] of agentFiles({ business, partners, site })) files.set(path, file);
-  add(pages, "/");
-  add(WEB, "/debtlock/");
+  listFiles(files, pages, "/", fill);
+  listFiles(files, WEB, "/debtlock/");
   const partnerSites = Object.values(partners).map((p) => p.site);
   const accountsPolicy = policy({ connect: [...partnerSites, ...AI_ACCOUNTS], frames: partnerSites });
   const headersFor = (path, file) => ({
@@ -229,7 +221,7 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
     const caller = request.socket.remoteAddress ?? "";
     const reply = (status, body, type = "application/json; charset=utf-8", extra = {}) => {
       const data = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
-      response.writeHead(status, { ...HEADERS, "Content-Type": type, "Cache-Control": path.startsWith("/api/") || path.startsWith("/peer/") ? "no-store" : /^(font|image)\/(?!svg)/.test(type) ? "public, max-age=86400" : "no-cache", ...extra });
+      response.writeHead(status, { ...HEADERS, "Content-Type": type, "Cache-Control": path.startsWith("/api/") || path.startsWith("/peer/") ? "no-store" : cacheFor(type), ...extra });
       response.end(request.method === "HEAD" ? undefined : data);
     };
 
@@ -239,6 +231,16 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
       reply(200, { ok: true });
       deliver();
       return;
+    }
+
+    // Debtlock's own page, opened by someone who already has the books' id. It can only look.
+    if (path === "/api/watch" && home && request.headers.origin === home) {
+      const share = { "Access-Control-Allow-Origin": home, Vary: "Origin" };
+      if (request.method === "OPTIONS") return reply(204, "", undefined, { ...share, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
+      if (request.method !== "POST" || !limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
+      const { books } = await readJson(request);
+      if (!isId(books)) throw new HttpError(400, "That link isn't valid.");
+      return reply(200, watch(books), undefined, share);
     }
 
     // A partner's agent asks, through our own bridge page, for the debts we share with that partner.
@@ -259,7 +261,12 @@ export function createBusiness({ business, partners, pages, site, privateKey, pu
     if (request.method === "GET" || request.method === "HEAD") {
       const file = files.get(path);
       if (file) return reply(200, file.data, file.type, headersFor(path, file));
-      if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, publicKey, maxFirms: MAX_FIRMS });
+      if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, publicKey, maxFirms: MAX_FIRMS }, undefined, { "Access-Control-Allow-Origin": "*" });
+      if (path === "/api/receipt") {
+        const found = receipt(store, { business, partners }, needOwner(request), new URLSearchParams(query).get("circle") ?? "");
+        if (!found) throw new HttpError(404, "There is no receipt here for that.");
+        return reply(200, found);
+      }
       if (path === "/api/state") {
         if (!limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
         const rows = Number(new URLSearchParams(query).get("rows") ?? ROWS);
