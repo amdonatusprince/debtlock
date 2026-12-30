@@ -1,0 +1,39 @@
+{
+  "order": 1,
+  "id": "bakery",
+  "name": "Crumb Lane Bakery",
+  "partners": [
+    "miller",
+    "caterer"
+  ],
+  "debts": [
+    {
+      "id": "sample-bakery-miller-1",
+      "direction": "owe",
+      "partner": "miller",
+      "amount": 52000,
+      "reason": "Strong white flour, 40 sacks"
+    },
+    {
+      "id": "sample-bakery-miller-2",
+      "direction": "owe",
+      "partner": "miller",
+      "amount": 38000,
+      "reason": "Rye and spelt flour"
+    },
+    {
+      "id": "sample-caterer-bakery-1",
+      "direction": "owed",
+      "partner": "caterer",
+      "amount": 47000,
+      "reason": "Rolls and loaves for two weddings"
+    },
+    {
+      "id": "sample-caterer-bakery-2",
+      "direction": "owed",
+      "partner": "caterer",
+      "amount": 33000,
+      "reason": "Celebration cakes"
+    }
+  ]
+}

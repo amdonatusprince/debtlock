@@ -1,0 +1,12 @@
+{
+  "name": "debtlock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Small businesses find and cancel debts they owe each other in a circle.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/start.js",
+    "test": "node --test \"test/*.test.js\""
+  }
+}

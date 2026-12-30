@@ -1,0 +1,32 @@
+{
+  "order": 4,
+  "id": "caterer",
+  "name": "Long Table Catering",
+  "partners": [
+    "haulier",
+    "bakery"
+  ],
+  "debts": [
+    {
+      "id": "sample-haulier-caterer-1",
+      "direction": "owed",
+      "partner": "haulier",
+      "amount": 65000,
+      "reason": "Depot open day lunch"
+    },
+    {
+      "id": "sample-caterer-bakery-1",
+      "direction": "owe",
+      "partner": "bakery",
+      "amount": 47000,
+      "reason": "Rolls and loaves for two weddings"
+    },
+    {
+      "id": "sample-caterer-bakery-2",
+      "direction": "owe",
+      "partner": "bakery",
+      "amount": 33000,
+      "reason": "Celebration cakes"
+    }
+  ]
+}
