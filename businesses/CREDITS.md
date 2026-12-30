@@ -4,6 +4,7 @@
 
 All from Google Fonts, under the [SIL Open Font License 1.1](https://openfontlicense.org).
 
+- Debtlock: Anek Latin
 - Crumb Lane Bakery: Bagel Fat One, Gabarito
 - Hollin Mill: Vollkorn
 - Packhorse Haulage: Big Shoulders, Overpass
