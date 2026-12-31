@@ -1,6 +1,7 @@
 {
   "order": 2,
   "id": "miller",
+  "address": "hollinmill",
   "name": "Hollin Mill",
   "trade": "flour mill, sells flour",
   "partners": [

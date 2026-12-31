@@ -1,6 +1,7 @@
 {
   "order": 3,
   "id": "haulier",
+  "address": "packhorse",
   "name": "Packhorse Haulage",
   "trade": "haulage firm, sells deliveries and collections",
   "partners": [

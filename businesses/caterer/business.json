@@ -1,6 +1,7 @@
 {
   "order": 4,
   "id": "caterer",
+  "address": "longtable",
   "name": "Long Table Catering",
   "trade": "catering firm, sells event food",
   "partners": [

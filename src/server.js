@@ -1,5 +1,6 @@
 // One business: its website, private ledger and link to its direct trading partners.
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { HEADERS, cacheFor, listFiles, policy } from "./files.js";
@@ -32,6 +33,12 @@ class Limiter {
   sweep(now) { for (const [key, entry] of this.hits) if (now - entry.start > 60_000) this.hits.delete(key); }
 }
 
+/** The visitor's address. A header is believed only when the business's host is known to set it. */
+function addressOf(request, header) {
+  const given = header ? request.headers[header.toLowerCase()] : undefined;
+  return isIP(given ?? "") ? given : request.socket.remoteAddress;
+}
+
 /** Who is calling. One IPv6 visitor holds a whole network of addresses, so those count as one. */
 function callerOf(address = "") {
   if (!address.includes(":") || address.startsWith("::ffff:")) return address.replace("::ffff:", "");
@@ -61,9 +68,10 @@ async function readJson(request, limit = 16 * 1024) {
 /**
  * business: its public details. partners: only the businesses it trades with, with their public keys.
  * home: Debtlock's own website, which may watch these books when their owner opens it.
+ * visitorHeader: set only behind a proxy that puts the visitor's address in this header.
  * pages: the folder with the business's own website. Debtlock adds its files under /debtlock/.
  */
-export function createBusiness({ business, partners, pages, site, home = null, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, log = () => {} }) {
+export function createBusiness({ business, partners, pages, site, home = null, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, visitorHeader, log = () => {} }) {
   const store = new Store(dataFile);
   const circles = new Circles(store, partners, {
     graceMs, approveMs,
@@ -238,7 +246,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
   async function handle(request, response) {
     const now = Date.now();
     const [path, query = ""] = request.url.split("?", 2);
-    const caller = callerOf(request.socket.remoteAddress);
+    const caller = callerOf(addressOf(request, visitorHeader));
     const reply = (status, body, type = "application/json; charset=utf-8", extra = {}) => {
       const data = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
       response.writeHead(status, { ...always, "Content-Type": type, "Cache-Control": path.startsWith("/api/") || path.startsWith("/peer/") ? "no-store" : cacheFor(type), ...extra });
@@ -351,7 +359,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
     deliver();
   }
 
-  const server = createServer((request, response) => {
+  const answer = (request, response) => {
     handle(request, response).catch((error) => {
       if (response.headersSent) return response.destroy();
       const known = error instanceof HttpError || error instanceof Refused || error instanceof AiError;
@@ -363,7 +371,8 @@ export function createBusiness({ business, partners, pages, site, home = null, p
       response.writeHead(status, { ...always, "Content-Type": plain ? "text/plain; charset=utf-8" : "application/json; charset=utf-8", "Cache-Control": "no-store", Connection: "close" });
       response.end(plain ? message : JSON.stringify({ error: message }));
     });
-  });
+  };
+  const server = createServer(answer);
   server.requestTimeout = 15_000;
   server.headersTimeout = 10_000;
 
@@ -373,6 +382,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
   ];
 
   return {
+    answer,
     listen: (port, host) => new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, resolve); }),
     close: () => new Promise((resolve) => {
       closed = true;
