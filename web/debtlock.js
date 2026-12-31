@@ -9,6 +9,7 @@ const page = document.querySelector("#debtlock");
 const top = h("div", { id: "dl-top", tabIndex: -1 });
 const app = h("div", { id: "dl-books" });
 const news = h("p", { className: "dl-sr", role: "status" });
+const GUIDE = "https://github.com/amdonatusprince/debtlock/blob/main/SETUP.md";
 let rows = 5;
 let shown = "";
 let state = null;
@@ -61,6 +62,7 @@ function next() {
     const why = { "you declined": "You declined the offer", declined: "Another owner declined" }[c.ending] ?? "The offer ran out of time";
     return panel(h("h2", {}, why), h("p", {}, "No debts were changed."), state.owe.total > 0 && find("Look again"));
   }
+  if (!state.partners.length) return panel(h("h2", {}, "Connect a business you trade with"), h("p", {}, "Then you can both add what you owe each other. ", h("a", { href: GUIDE }, "See how to connect one"), "."));
   if (!state.owe.total) return isEmpty() ? panel(h("h2", {}, "No debts yet"), h("p", {}, "Add one you owe or are owed. It counts once the other business confirms it."), add("dl-main")) : null;
   return panel(h("h2", {}, "Check whether some of this can be cancelled"), find("Find a way out"));
 }
@@ -153,7 +155,8 @@ async function begin() {
   const talk = h("section", { id: "dl-talk", "aria-label": "Assistant" });
   page.replaceChildren(news, top, talk, app);
   show(open);
-  startTalk(talk, () => state);
+  if (state.partners.length) startTalk(talk, () => state);
+  else talk.remove();
   document.addEventListener("debtlock:changed", () => refresh().catch((error) => toast(error.message)));
 }
 
@@ -164,5 +167,5 @@ async function poll() {
 
 begin().then(poll).catch((error) => {
   page.setAttribute("aria-busy", "false");
-  page.replaceChildren(h("section", { className: "dl-next" }, h("h2", {}, error.message), h("button", { className: "dl-main", onclick: () => location.reload() }, "Try again")));
+  page.replaceChildren(h("section", { className: "dl-next" }, h("h2", {}, error.message), ![401, 403].includes(error.status) && h("button", { className: "dl-main", onclick: () => location.reload() }, "Try again")));
 });

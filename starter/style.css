@@ -1,0 +1,17 @@
+/* Change these to match your own website. The --dl- values colour the accounts. */
+@font-face { font-family: "Anek Latin"; src: url("/anek-latin.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap; }
+:root {
+  --text: #14233a; --text-muted: #46566f; --bg: #eef3f8; --surface: #fff; --wash: #d9e4ef; --line: #b9c8d8;
+  --accent: #174a8c; --accent-over: #0f3668; --font: "Anek Latin", "Trebuchet MS", sans-serif;
+  --dl-brand: var(--accent); --dl-brand-over: var(--accent-over); --dl-paper: var(--surface); --dl-wash: var(--wash);
+  --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: 10px;
+}
+* { box-sizing: border-box; }
+html { font: 1.125rem/1.5 var(--font); color: var(--text); background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-width: 320px; }
+header, main { max-width: 1040px; margin: 0 auto; padding: 16px clamp(20px, 5vw, 48px); }
+main { padding-bottom: 72px; }
+.name { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.375rem; font-weight: 700; text-decoration: none; }
+h1 { margin: 16px 0 32px; font-size: clamp(2.5rem, 7vw, 4rem); line-height: 1.05; text-wrap: balance; }
+a { color: inherit; text-underline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }

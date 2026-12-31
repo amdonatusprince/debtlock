@@ -22,7 +22,7 @@ export async function arrive(rows = 5, choose = null) {
   const load = async () => { const s = await call(`/api/state?rows=${rows}`); return s.open ? s : null; };
   let state = await load();
   if (shared && state?.books !== shared) {
-    if (!state || !inUse(state) || await choose?.()) {
+    if (!state || state.only || !inUse(state) || await choose?.()) {
       await call("/api/books", { books: shared });
       state = await load();
     } else if (!choose) state.offered = shared;
@@ -36,6 +36,9 @@ export async function arrive(rows = 5, choose = null) {
   await call("/api/books", { books: fresh });
   return load();
 }
+
+// A link opened in a tab that already shows this page only changes the part after #, so load the page again.
+addEventListener("hashchange", () => { if (/^#(books|start)=/.test(location.hash)) location.reload(); });
 
 /** Keep the same books open when someone who holds them all follows a link to another website. */
 export function carry(state) {

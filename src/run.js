@@ -8,6 +8,6 @@ if (!folder) {
   process.exit(2);
 }
 const { settings, app } = openBusiness(folder, { visitorHeader: process.env.VISITOR_HEADER });
-await app.listen(settings.port, settings.host);
+await app.listen(Number(process.env.PORT) || settings.port, process.env.HOST || settings.host);
 console.log(`${settings.business.name}: ${settings.site}`);
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => app.close().then(() => process.exit(0)));

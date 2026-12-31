@@ -44,7 +44,7 @@ function addUp(lines) {
 const working = ({ rows }) => (rows.length > 1 ? rows.map((r) => `${r.what} ${r.pence < 0 ? "less " : ""}${gbp(Math.abs(r.pence))}`).join(", ").slice(0, 300) : "");
 
 export async function registerActions(actions) {
-  const { partners } = await books();
+  const { partners, home } = await books();
   const nameOf = (id) => partners.find((p) => p.id === id).name;
   const business = { type: "string", enum: partners.map((p) => p.id), description: partners.map((p) => `${p.id} is ${p.name}`).join("; ") };
   const largest = (key) => partnersBy(key).map((p) => `${p.name} ${gbp(p[key])}`);
@@ -82,7 +82,7 @@ export async function registerActions(actions) {
       circle: "Sometimes businesses owe each other in a circle: A owes B, B owes C, C owes A. The smallest debt in the circle can come off every debt in it. Everyone ends up exactly as well off as before, and no money moves.",
       finding: "When an owner presses Find a way out, their site asks the businesses they owe, which ask the businesses they owe, up to six businesses. It finds a circle only if one exists.",
       approval: "Nothing changes unless every owner in the circle approves. An owner can save a rule that approves cancellations up to an amount they choose. Fixed code applies it, never the AI. Without a rule, every one waits for the owner. If anyone declines or time runs out, no debt changes. All the debts drop, or none do.",
-      receipt: "Afterwards each owner has a receipt signed by the businesses on the other side. Anyone can check a downloaded one on Debtlock’s own page.",
+      receipt: "Afterwards each owner has a receipt signed by the businesses on the other side." + (home ? " Anyone can check a downloaded one on Debtlock’s own page." : ""),
       confirmation: "A debt counts only after both businesses confirm it, so nobody can invent one.",
       privacy: "A direct partner sees only the debts you share, that a search passed through, and the most it could clear. Others in the circle see only the amount being cancelled. Nobody sees all the books.",
       assistant: "The assistant can read your books, draft debts, replies and an approval rule, and ask to start a search. It can’t confirm, approve, decline or change a debt. Those buttons are yours.",

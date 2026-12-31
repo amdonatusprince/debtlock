@@ -24,7 +24,8 @@ function route(from, to, forward) {
 
 export const money = (pence) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 
-export function createRing(place_, businesses) {
+/** With links off, the businesses are only a picture. */
+export function createRing(place_, businesses, { links = true } = {}) {
   const n = businesses.length, step = 360 / n;
   const svg = draw("svg", { viewBox: "0 0 680 680", role: "group", "aria-label": "Who owes whom" });
   const edges = new Map();
@@ -45,7 +46,7 @@ export function createRing(place_, businesses) {
   const nodes = new Map(businesses.map((b, i) => {
     const [x, y] = at(i * step, RADIUS);
     const words = b.name.split(" ");
-    const link = draw("a", { href: b.site }, draw("circle", { cx: x, cy: y, r: NODE, class: "node" }),
+    const link = draw(links ? "a" : "g", links ? { href: b.site } : {}, draw("circle", { cx: x, cy: y, r: NODE, class: "node" }),
       ...words.map((word, k) => draw("text", { x, y: y + 8 + (k - (words.length - 1) / 2) * 29, class: "who" }, word)),
       draw("path", { d: `M${x - 13} ${y + 60}l9 9l17 -18`, class: "mark" }));
     svg.append(link);
@@ -76,8 +77,9 @@ export function createRing(place_, businesses) {
     }
     for (const b of businesses) {
       const link = nodes.get(b.id), yes = view.yes.has(b.id);
-      link.setAttribute("href", linkTo(b));
       link.classList.toggle("yes", yes);
+      if (!links) continue;
+      link.setAttribute("href", linkTo(b));
       link.setAttribute("aria-label", `Open ${b.name}${yes ? ", which has approved" : ""}`);
     }
     caption.textContent = view.caption;
@@ -104,7 +106,7 @@ export function createRing(place_, businesses) {
           label.classList.toggle("long", label.textContent.length > 6);
         }
       }
-      total.textContent = money(numbers.total);
+      total.textContent = view.empty ? "" : money(numbers.total);
       if (t < 1) frame = requestAnimationFrame(paint);
     };
     paint(still.matches || document.hidden ? start + 400 : start);

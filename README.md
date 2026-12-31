@@ -1,8 +1,10 @@
 # Debtlock
 
-**Your customer can't pay you until someone pays them. That's debtlock. We unlock it.**
+**Clear your debts without spending a penny.**
 
-Small businesses often owe each other in a circle, and nobody can see it because each one sees only its own books. Debtlock gives every business's website an agent. Together the agents find the circle and cancel it. No cash moves, and no one sees everyone's books.
+Small businesses often owe each other in a circle. The bakery owes the mill, the mill owes the haulier, the haulier owes the caterer, and the caterer owes the bakery. Everyone is waiting for someone else to pay first, and nobody can see why, because each one sees only its own books.
+
+Debtlock gives every business's website an agent. Together the agents find the circle and take the same amount off every debt in it. No cash moves, every owner approves, and no one sees everyone's books.
 
 ```mermaid
 flowchart TB
@@ -140,12 +142,36 @@ sequenceDiagram
 - **Malicious text in a record:** agents can only propose entries. Fixed code checks them and the owner confirms.
 - **AI keys:** go straight from the browser to the model provider, never to us.
 
-## Adding it to a website
+## Adding it to your website
 
-| Business | Setup |
-|---|---|
-| **No website, or a site builder** | A ready-made page at its own address, linked with a button |
-| **Hosts its own site** | Upload the `debtlock` folder and connect the service |
-| **Has a developer** | Give the setup guide to a coding agent |
+Debtlock runs beside the website you already have, at an address such as `accounts.yourbusiness.com`. Your records and signing key stay on your own server.
 
-Businesses that host Debtlock themselves keep their records entirely on their own systems.
+1. **Set it up.** One command makes your accounts page and signing key.
+
+   ```bash
+   node src/join.js new data/riverside --name "Riverside Café" --trade "café, sells lunches" --site https://accounts.riversidecafe.com
+   ```
+
+2. **Start it, and open your accounts** with the private owner's link it gives you.
+3. **Link to it** from your website with a button.
+4. **Connect the businesses you trade with.** They connect to you the same way.
+
+   ```bash
+   node src/join.js connect data/riverside https://accounts.yoursupplier.com
+   ```
+
+The [setup guide](SETUP.md) covers every step. You can also hand it to a developer or a coding agent.
+
+## As more businesses join
+
+```mermaid
+flowchart LR
+    A((Bakery)) --> B((Mill)) --> C((Haulier)) --> A
+    C --> D((Caterer)) --> A
+    N((New café)) --> B
+    D --> N
+```
+
+- **Each new link can close more circles.** Three businesses are enough for the first one.
+- **Nobody joins a central list.** A newcomer connects only to the businesses it already trades with.
+- **The work stays small.** Each website talks only to its own partners, and a search stops after six businesses.

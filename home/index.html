@@ -3,47 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Debtlock: small businesses cancel debts they owe each other</title>
-<meta name="description" content="Debtlock finds circles of debt between small businesses and cancels them, with no money moving.">
+<title>Debtlock: clear your debts without spending a penny</title>
+<meta name="description" content="Small businesses often owe each other in a circle. Debtlock finds the circle and takes the same amount off every debt. No money moves.">
 <meta name="theme-color" content="#b4e6cc">
-<meta property="og:title" content="Debtlock">
-<meta property="og:description" content="Your customer can’t pay you until someone pays them. Debtlock cancels what you owe each other in a circle.">
+<meta property="og:title" content="Debtlock: clear your debts without spending a penny">
+<meta property="og:description" content="Clear your debts without spending a penny. Debtlock cancels what small businesses owe each other in a circle.">
 <meta property="og:image" content="{{site}}/share.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script type="module" src="/example.js"></script>
 <script type="module" src="/home.js"></script>
 <script type="module" src="/check.js"></script>
 </head>
 <body>
 <header>
   <a class="name" href="/" aria-current="page">Debtlock</a>
-  <nav aria-label="Main"><a href="#how">How it works</a><a href="#check">Check a receipt</a></nav>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#try">Try it</a><a href="#add">Add it to your site</a></nav>
 </header>
 <main>
 <section class="top">
   <div class="words">
-    <h1>Your customer can’t pay you until someone pays them</h1>
-    <p>That’s debtlock. When businesses owe each other in a circle, the same amount can come off every debt.</p>
+    <h1>Clear your debts without spending a penny</h1>
+    <p>Small businesses often owe each other in a circle. Debtlock finds the circle and takes the same amount off every debt.</p>
+  </div>
+  <div class="act" id="act" aria-live="polite">
+    <p>Say four local firms have £3,550 of unpaid bills.</p>
+    <button type="button">Cancel the circle</button>
+  </div>
+  <div class="ring" id="example"></div>
+</section>
+<section class="story">
+  <h2>Everyone is waiting for someone else to pay first</h2>
+  <p>The bakery is waiting for the caterer. The caterer is waiting for the haulier. The haulier is waiting for the mill. And the mill is waiting for the bakery.</p>
+  <p>Nobody here is broke. They’re stuck, and none of them can see why, because each one only sees its own books.</p>
+</section>
+<section class="how" id="how">
+  <h2>Three steps, and nobody reaches for their bank card</h2>
+  <ol>
+    <li><h3>Say who owes what</h3><p>Type it, or attach the invoice. The other business confirms it, so nobody can invent a debt.</p></li>
+    <li><h3>Press “Find a way out”</h3><p>Your website asks the businesses you owe. They ask the ones they owe. If the question comes back to you, there’s a circle.</p></li>
+    <li><h3>Approve it</h3><p>Once every owner says yes, the same amount comes off every debt at once. Everyone gets a signed receipt.</p></li>
+  </ol>
+</section>
+<section class="try" id="try">
+  <div class="words">
+    <h2>Try it yourself</h2>
+    <p>Here are four businesses with their own websites and their own accounts. You play all four owners.</p>
     <div class="next" id="next" aria-live="polite" aria-busy="true"></div>
   </div>
   <div class="ring" id="ring"></div>
 </section>
-<section class="how" id="how">
-  <h2>How it works</h2>
-  <ol>
-    <li><h3>Both sides confirm each debt</h3><p>Type it, or attach the invoice. A debt counts only when the other business agrees.</p></li>
-    <li><h3>One owner looks for a way out</h3><p>Their website asks the businesses they owe, which ask the businesses they owe, until the question comes back.</p></li>
-    <li><h3>Every owner approves</h3><p>Then all the debts drop together. If anyone says no, nothing changes.</p></li>
-  </ol>
-  <p class="aside">Each business sees only its own books. Only someone who opens all four, as you can here, sees the whole circle.</p>
+<section class="asked">
+  <h2>What owners ask first</h2>
+  <dl>
+    <div><dt>Do I lose anything?</dt><dd>No. What you owe and what you’re owed fall by the same amount. You’re exactly as well off, with less to pay and less to chase.</dd></div>
+    <div><dt>Who sees my books?</dt><dd>Nobody sees them all. A business you trade with sees only the debts you share, and the most a search through you could clear.</dd></div>
+    <div><dt>Can the AI spend or cancel anything?</dt><dd>No. It reads invoices, writes drafts and checks with the other firm’s assistant when your records disagree. Only you can approve.</dd></div>
+    <div><dt>What if someone says no?</dt><dd>Then nothing changes for anyone. Either every debt in the circle drops, or none do.</dd></div>
+  </dl>
+</section>
+<section class="add" id="add">
+  <div>
+    <h2>Put it on your own website</h2>
+    <p>Debtlock runs on your side, so your records stay with you. Give it its own page, link to it from your site, and connect the businesses you already trade with.</p>
+    <p>You don’t need the whole high street to join. Three firms can make a circle, and every new one opens more ways to close it.</p>
+  </div>
+  <a class="button" href="https://github.com/amdonatusprince/debtlock/blob/main/SETUP.md">See the setup guide</a>
 </section>
 <section class="check" id="check">
   <div>
-    <h2>Check a receipt</h2>
-    <p>Each receipt is signed by the businesses on the other side of the debt. Choose one to see whether it is genuine. It stays on your device.</p>
+    <h2>Been shown a receipt?</h2>
+    <p>Check it’s genuine before you rely on it. The file stays on your device.</p>
   </div>
   <div>
     <label class="button" for="file">Choose receipt</label>

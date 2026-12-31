@@ -1,6 +1,6 @@
 // Opens one business from its own folder. Used when it runs alone and when a host runs several.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createBusiness } from "./server.js";
 
 /** The most AI calls this business makes in a day. A setting that isn't a whole number stops the start. */
@@ -15,6 +15,7 @@ export function openBusiness(folder, { visitorHeader } = {}) {
   const settings = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
   const app = createBusiness({
     ...settings,
+    pages: resolve(folder, settings.pages),
     privateKey: readFileSync(join(folder, "private-key.pem"), "utf8"),
     dataFile: join(folder, "ledger.db"),
     ai: { key: process.env.GEMINI_API_KEY, perDay: dailyCalls(process.env.AI_DAILY_CALLS), ...settings.ai },

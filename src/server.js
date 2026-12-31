@@ -19,6 +19,8 @@ const WEB = join(import.meta.dirname, "..", "web");
 // Where an owner's own AI account may live. The page may contact these and direct partners, nothing else.
 const AI_ACCOUNTS = ["https://api.otari.ai", "https://eu.api.otari.ai", "https://generativelanguage.googleapis.com", "https://api.openai.com", "https://openrouter.ai"];
 const pounds = (pence) => `£${(pence / 100).toFixed(2)}`;
+// A real business has one set of books, known to its partners by this name.
+const ONLY = "debtlock-accounts";
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
 /** Allow `limit` calls per minute for each key. */
@@ -67,11 +69,13 @@ async function readJson(request, limit = 16 * 1024) {
 
 /**
  * business: its public details. partners: only the businesses it trades with, with their public keys.
+ * owner: for a real business, the fingerprint of the key in its owner's link. Only that link opens its books.
+ * Without it, as on the example sites, every visitor gets their own books to try.
  * home: Debtlock's own website, which may watch these books when their owner opens it.
  * visitorHeader: set only behind a proxy that puts the visitor's address in this header.
  * pages: the folder with the business's own website. Debtlock adds its files under /debtlock/.
  */
-export function createBusiness({ business, partners, pages, site, home = null, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, visitorHeader, log = () => {} }) {
+export function createBusiness({ business, partners, pages, site, owner = null, home = null, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, visitorHeader, log = () => {} }) {
   const store = new Store(dataFile);
   const circles = new Circles(store, partners, {
     graceMs, approveMs,
@@ -133,6 +137,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
     const now = Date.now();
     let message;
     try { message = open(envelope, { me: business.id, partners }, now); } catch (error) { throw new HttpError(401, error.message); }
+    if (owner && message.books !== ONLY) throw new HttpError(400, "There are no such books here.");
     store.tx(() => {
       if (!store.run("INSERT OR IGNORE INTO seen VALUES (?, ?)", `${message.from}:${message.id}`, now)) return;
       if (!store.openBooks(message.books, now)) throw new HttpError(503, "These books are full.");
@@ -143,13 +148,15 @@ export function createBusiness({ business, partners, pages, site, home = null, p
 
   // ---- Who is asking ----
 
+  /** The books this key opens, or null. */
+  const opens = (key) => (owner ? booksOf(key) === owner && ONLY : booksOf(key)) || null;
   function ownerSession(request) {
     const cookie = (request.headers.cookie ?? "").split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
     // The owner's key stays in their own cookie. We keep only what it opens.
     const [token, key] = cookie?.slice(cookieName.length + 1).split(".") ?? [];
     if (!isId(token) || !isId(key)) return null;
     const session = store.get("SELECT books, created_at FROM sessions WHERE token_hash = ? AND created_at > ?", digest(token), Date.now() - KEEP);
-    return session?.books === booksOf(key) ? { ...session, token, key } : null;
+    return session && session.books === opens(key) ? { ...session, token, key } : null;
   }
   function needOwner(request) {
     const session = ownerSession(request);
@@ -206,7 +213,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
     const hidden = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.length > rows]));
     for (const list of Object.values(lists)) list.length = Math.min(list.length, rows);
     return {
-      books: key, home, id: business.id, ...lists, hidden,
+      books: key, only: owner !== null, home, id: business.id, ...lists, hidden,
       owe: side("owe"), owed: side("owed"),
       partners: business.partners.map((id) => ({ id, ...partner(id), owe: store.balance(books, "owe", id), owed: store.balance(books, "owed", id) })),
       rule: circles.rule(books),
@@ -231,7 +238,8 @@ export function createBusiness({ business, partners, pages, site, home = null, p
 
   // Every public file is listed once at the start, so no request can name any other file.
   const files = new Map();
-  const fill = (html) => html.replaceAll("{{site}}", site).replace(/\{\{site:(\w+)\}\}/g, (_, id) => partners[id].site);
+  const safe = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const fill = (html) => html.replaceAll("{{site}}", site).replaceAll("{{name}}", safe(business.name)).replace(/\{\{site:(\w+)\}\}/g, (_, id) => partners[id].site);
   for (const [path, file] of agentFiles({ business, partners, site })) files.set(path, file);
   listFiles(files, pages, "/", fill);
   listFiles(files, WEB, "/debtlock/");
@@ -289,7 +297,8 @@ export function createBusiness({ business, partners, pages, site, home = null, p
     if (request.method === "GET" || request.method === "HEAD") {
       const file = files.get(path);
       if (file) return reply(200, file.data, file.type, headersFor(path, file));
-      if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, publicKey, maxFirms: MAX_FIRMS }, undefined, { "Access-Control-Allow-Origin": "*" });
+      if (path === "/") return reply(302, "", "text/plain", { Location: "/accounts" });
+      if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, trade: business.trade, publicKey, maxFirms: MAX_FIRMS, example: owner === null }, undefined, { "Access-Control-Allow-Origin": "*" });
       if (path === "/api/receipt") {
         if (!limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
         const found = receipt(store, { business, partners }, needOwner(request), new URLSearchParams(query).get("circle") ?? "");
@@ -316,8 +325,10 @@ export function createBusiness({ business, partners, pages, site, home = null, p
       if (!limits.open.allow(caller, now)) throw new HttpError(429, "Too many books opened. Try again in a minute.");
       const body = await readJson(request);
       if (body.books !== undefined && !isId(body.books)) throw new HttpError(400, "That link isn’t valid.");
+      if (owner && body.books === undefined) throw new HttpError(401, "Use your owner’s link to open these accounts.");
       const key = body.books ?? randomBytes(24).toString("base64url");
-      const books = booksOf(key);
+      const books = opens(key);
+      if (!books) throw new HttpError(403, "That link doesn’t open these accounts.");
       if (!store.openBooks(books, now)) throw new HttpError(503, "This service is full. Try again later.");
       const token = randomBytes(32).toString("base64url");
       store.addSession(digest(token), books, now);
@@ -376,9 +387,10 @@ export function createBusiness({ business, partners, pages, site, home = null, p
   server.requestTimeout = 15_000;
   server.headersTimeout = 10_000;
 
+  if (owner) store.openBooks(ONLY, Date.now());
   const timers = [
     setInterval(() => { const now = Date.now(); circles.expire(now); circles.applyRules(now); deliver(); }, 500),
-    setInterval(() => { const now = Date.now(); store.clean(now); for (const limit of Object.values(limits)) limit.sweep(now); }, 60_000),
+    setInterval(() => { const now = Date.now(); if (owner) store.touch(ONLY, now); store.clean(now); for (const limit of Object.values(limits)) limit.sweep(now); }, 60_000),
   ];
 
   return {

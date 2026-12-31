@@ -79,7 +79,8 @@ function whatNext(answers, debts) {
   if (idle) return step(`Who does ${nameOf(idle[0])} owe?`, "Add the next debt in the chain.", go(idle[0]));
   if (asker) return step("There may be a way out", `Any of them can look for one. ${nameOf(asker[0])} could start.`, go(asker[0]));
   if (Object.keys(debts).length) return step("Add the next debt", "Each business adds what it owes, and the other confirms it.", go(all[0][0]));
-  return step("No debts yet", `Start at ${nameOf(all[0][0])}. Add something it owes, then confirm it on the other website.`, go(all[0][0]));
+  const [first, answer] = all[0];
+  return step("Start with one unpaid bill", `Open ${nameOf(first)} and add something it owes ${nameOf(Object.keys(answer.owe)[0])}. Then you’ll confirm it on the other website.`, go(first));
 }
 const sum = (side) => Object.values(side).reduce((a, b) => a + b, 0);
 
@@ -110,7 +111,7 @@ function paint(view) {
   if (key === drawn) return;
   drawn = key;
   ring.show(view, (b) => open(b.id));
-  store(sessionStorage, SEEN, JSON.stringify({ books, debts: view.debts, caption: view.caption }));
+  store(sessionStorage, SEEN, JSON.stringify({ books, debts: view.debts, caption: view.caption, empty: view.empty }));
 }
 
 async function look() {
@@ -119,8 +120,9 @@ async function look() {
   const all = [...answers];
   used ||= all.some(([, a]) => a.changedAt > 0);
   const view = combine(answers);
-  view.caption = Object.keys(view.debts).length ? "owed in all" : "owed so far";
+  view.caption = Object.keys(view.debts).length ? "owed in all" : "Nothing owed yet";
   if (lastDone(all)) view.caption = "still owed";
+  else view.empty = !Object.keys(view.debts).length;
 
   // The debts drop one website at a time, within a moment. Hold the picture until the last one has.
   const phases = all.map(([, a]) => a.circle?.phase);
@@ -142,7 +144,7 @@ async function look() {
 // Start from what this tab last showed, so a drop that happened meanwhile can still be seen.
 const last = JSON.parse(store(sessionStorage, SEEN) ?? "null");
 if (last?.books === books) {
-  paint({ debts: last.debts, lit: new Set(), yes: new Set(), caption: last.caption });
+  paint({ debts: last.debts, lit: new Set(), yes: new Set(), caption: last.caption, empty: last.empty });
   await new Promise((resolve) => setTimeout(resolve, 500));
 }
 // Coming back with the Back button: the books may have changed since.
