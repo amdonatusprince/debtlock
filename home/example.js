@@ -6,16 +6,21 @@ const BEFORE = { "bakery>mill": 90000, "mill>haulier": 120000, "haulier>caterer"
 const AFTER = Object.fromEntries(Object.entries(BEFORE).map(([key, amount]) => [key, amount - 65000]));
 
 const ring = createRing(document.querySelector("#example"), FIRMS, { links: false });
-const act = document.querySelector("#act"), text = act.querySelector("p"), button = act.querySelector("button");
-const show = (debts, caption, lit = []) => ring.show({ debts, caption, lit: new Set(lit), yes: new Set() });
-show(BEFORE, "owed in all");
+const act = document.querySelector("#act"), text = act.querySelector("p"), buttons = act.querySelector("div"), cancel = buttons.querySelector("button");
+const show = (debts) => ring.show({ debts, caption: "owed in all", lit: new Set(), yes: new Set() });
+const asked = text.textContent;
+const make = (tag, props) => Object.assign(document.createElement(tag), props);
+const onward = make("a", { className: "button", href: "#try", textContent: "Try it on four websites" });
+const again = make("button", { type: "button", className: "quiet", textContent: "Show me again" });
+show(BEFORE);
 
-button.addEventListener("click", () => {
-  show(AFTER, "owed in all");
-  text.textContent = "£650 came off every bill, so £2,600 is gone. Nobody paid, and nobody lost out.";
-  const onward = Object.assign(document.createElement("a"), { className: "button", href: "#try", textContent: "Try it yourself" });
-  button.replaceWith(onward);
-  onward.focus({ preventScroll: true });
+function change(debts, words, ...next) {
+  show(debts);
+  text.textContent = words;
+  buttons.replaceChildren(...next);
+  next[0].focus({ preventScroll: true });
   // On a phone the picture is below, so bring both into view.
   if (matchMedia("(max-width: 860px)").matches) act.scrollIntoView({ block: "start" });
-});
+}
+cancel.addEventListener("click", () => change(AFTER, "£650 came off every bill. That’s £2,600 of debt gone, and nobody paid anyone.", onward, again));
+again.addEventListener("click", () => change(BEFORE, asked, cancel));

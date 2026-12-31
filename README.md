@@ -6,7 +6,7 @@ Debtlock gives small businesses an AI agent that finds circles of debt between t
 
 Small businesses often owe each other in a circle. The bakery owes the mill, the mill owes the haulier, the haulier owes the caterer, and the caterer owes the bakery. Everyone is waiting for someone else to pay first, and nobody can see why, because each one sees only its own books.
 
-Each business's agent works on its own website. Together they find the circle and take the same amount off every debt in it. Every owner approves first, and no one sees everyone's books.
+Each business's agent works on its own website. Together they find the circle and take the same amount off every debt in it. Every owner approves first, and no business sees everyone's books.
 
 ```mermaid
 flowchart TB
@@ -144,9 +144,19 @@ sequenceDiagram
 - **Malicious text in a record:** agents can only propose entries. Fixed code checks them and the owner confirms.
 - **AI keys:** go straight from the browser to the model provider, never to us.
 
-## Adding it to your website
+## Adding it to your business
 
-Debtlock runs beside the website you already have, at an address such as `accounts.yourbusiness.com`. Your records and signing key stay on your own server.
+### No website or developer
+
+1. **Type your business name** on Debtlock's website. You get an accounts page at its own web address, and a private link that opens it.
+2. **Press "Invite a business"** and send the link to someone you trade with. They join the same way, and you're connected.
+3. **Add what you owe or are owed**, then press "Find a way out".
+
+Debtlock keeps these records for you. Each business has its own database and signing key, and still reaches its partners only through signed messages.
+
+### Your own website and server
+
+Debtlock runs beside the website you already have, at an address such as `accounts.yourbusiness.com`. Your records and signing key stay with you.
 
 1. **Set it up.** One command makes your accounts page and signing key.
 
@@ -162,7 +172,7 @@ Debtlock runs beside the website you already have, at an address such as `accoun
    node src/join.js connect data/riverside https://accounts.yoursupplier.com
    ```
 
-The [setup guide](SETUP.md) covers every step. You can also hand it to a developer or a coding agent.
+The setup guide on Debtlock's website fills in these commands with your details. The same steps are in [SETUP.md](SETUP.md). You can also hand it to a developer or a coding agent.
 
 ## As more businesses join
 

@@ -24,7 +24,7 @@ export class Circles {
   /** sign and check are for slips: what each side signs when a debt is cut. */
   constructor(store, partners, { sign, check, graceMs = 60 * 60 * 1000, approveMs = 24 * 60 * 60 * 1000 } = {}) {
     this.store = store;
-    this.partners = Object.keys(partners);
+    this.known = partners;
     this.sign = sign;
     this.check = check;
     this.graceMs = graceMs;
@@ -42,7 +42,7 @@ export class Circles {
       s.run("DELETE FROM circles WHERE books = ? AND role = 'starter' AND owed = 'none' AND ending IS NULL", books);
       const batch = randomUUID();
       let sent = 0;
-      for (const creditor of this.partners) {
+      for (const creditor of Object.keys(this.known)) {
         const max = s.available(books, "owe", creditor);
         if (max <= 0) continue;
         const id = tag(), outTag = tag();
@@ -135,7 +135,7 @@ export class Circles {
     const best = s.get("SELECT max(max) AS best FROM routes WHERE books = ? AND search = ?", books, search).best;
     if (firms >= MAX_FIRMS || (best ?? 0) >= limit) return;
     if (s.get("SELECT count(*) AS n FROM routes WHERE books = ? AND debtor = ? AND created_at > ?", books, from, now - 60 * 60 * 1000).n >= MAX_ROUTES) return;
-    for (const creditor of this.partners) {
+    for (const creditor of Object.keys(this.known)) {
       const next = Math.min(limit, s.available(books, "owe", creditor));
       if (next <= 0) continue;
       const outTag = tag();

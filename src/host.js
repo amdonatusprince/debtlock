@@ -4,8 +4,9 @@
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { openBusiness } from "./business.js";
+import { dailyCalls, openBusiness } from "./business.js";
 import { createHome } from "./home.js";
+import { createHosting } from "./hosting.js";
 import { setup, readBusinesses } from "./setup.js";
 
 process.umask(0o077); // Files made here are for this account only.
@@ -38,13 +39,18 @@ const folders = setup(DATA_DIR, (id) => {
 }, { home: address.origin });
 
 const apps = folders.map(({ folder }) => openBusiness(folder, { visitorHeader: VISITOR_HEADER }));
-const home = createHome({ site: address.origin, businesses: folders.map(({ id, name, site }) => ({ id, name, site })) });
+const log = (text) => console.error(text);
+const hosting = createHosting({
+  site: address.origin, folder: join(DATA_DIR, "hosted"), port: first, visitorHeader: VISITOR_HEADER, reserved: businesses.map((b) => b.address), log,
+  ai: { key: process.env.GEMINI_API_KEY, perDay: dailyCalls(process.env.AI_DAILY_CALLS) },
+});
+const home = createHome({ site: address.origin, businesses: folders.map(({ id, name, site }) => ({ id, name, site })), hosting, visitorHeader: VISITOR_HEADER, log });
 const byHost = new Map([[address.host, home], ...apps.map(({ settings, app }) => [new URL(settings.site).host, app])]);
 
 /** The web address in the request decides which website answers. */
 const front = createServer((request, response) => {
   const path = request.url.split("?")[0];
-  const site = byHost.get((request.headers.host ?? "").toLowerCase());
+  const site = byHost.get((request.headers.host ?? "").toLowerCase()) ?? hosting.at(request);
   if (path === "/health") response.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" }).end("ok");
   else if (site) site.answer(request, response);
   else if (request.method === "GET") response.writeHead(302, { Location: `${address.origin}/`, "Cache-Control": "no-store" }).end();
@@ -61,7 +67,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
     front.close();
     front.closeAllConnections();
-    await Promise.all(apps.map(({ app }) => app.close()));
+    await Promise.all([...apps.map(({ app }) => app.close()), hosting.close()]);
     process.exit(0);
   });
 }

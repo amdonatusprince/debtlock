@@ -2,6 +2,7 @@
 // its partners' agents use. The browser runtime in agents/runtime runs them on the visitor's page.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { readOnce } from "./files.js";
 import { parseHocon } from "../agents/runtime/hocon.js";
 
 const FOLDER = join(import.meta.dirname, "..", "agents");
@@ -59,7 +60,7 @@ export function agentFiles({ business, partners, site }) {
   });
   for (const folder of ["", "generated/"]) {
     for (const name of readdirSync(join(FOLDER, "runtime", folder))) {
-      if (/\.m?js$/.test(name)) files.set(`/runtime/${folder}${name}`, { data: read(`runtime/${folder}${name}`), type: "text/javascript; charset=utf-8" });
+      if (/\.m?js$/.test(name)) files.set(`/runtime/${folder}${name}`, { data: readOnce(join(FOLDER, "runtime", folder, name)), type: "text/javascript; charset=utf-8" });
     }
   }
   return files;

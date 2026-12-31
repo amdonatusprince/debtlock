@@ -47,6 +47,8 @@
 .dl-change li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-block: 4px; text-align: left; }
 .dl-change b, .dl-rows b { white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
 .dl-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dl-rule .dl-actions { display: flex; justify-content: flex-end; }
+.dl-rule .dl-actions button { flex: 0 0 auto; width: auto; }
 
 .dl-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
 .dl-total { font-family: var(--own-number); font-size: clamp(2.4rem, 6vw, 3.6rem); font-weight: 700; line-height: 1.15; font-variant-numeric: lining-nums tabular-nums; }

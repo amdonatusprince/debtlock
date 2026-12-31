@@ -38,6 +38,8 @@ function save(folder, settings) {
   writeFileSync(`${fileIn(folder)}.new`, JSON.stringify(settings, null, 2));
   renameSync(`${fileIn(folder)}.new`, fileIn(folder));
 }
+/** Where this copy of Debtlock came from. Its guide is linked from the accounts page. */
+const { homepage } = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8"));
 /** The owner's link opens the accounts, so only its fingerprint is kept. */
 function newLink(settings) {
   const key = randomBytes(24).toString("base64url");
@@ -53,7 +55,7 @@ function create(folder, { name, trade, site, port = "4100" }) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const settings = {
     business: { id: idOf(address), name: words(name, "--name"), trade: words(trade, "--trade"), partners: [] },
-    partners: {}, pages: "site", site: address, port: Number(port), host: "127.0.0.1",
+    partners: {}, guide: homepage ? `${homepage}/setup` : null, pages: "site", site: address, port: Number(port), host: "127.0.0.1",
     publicKey: publicKey.export({ type: "spki", format: "pem" }),
   };
   const link = newLink(settings);
@@ -61,7 +63,7 @@ function create(folder, { name, trade, site, port = "4100" }) {
   writeFileSync(join(folder, "private-key.pem"), privateKey.export({ type: "pkcs8", format: "pem" }));
   cpSync(join(import.meta.dirname, "..", "starter"), join(folder, "site"), { recursive: true });
   save(folder, settings);
-  console.log(`${settings.business.name} is ready.\nOwner's link, which opens the accounts. Keep it like a password:\n${link}\nStart it with: node src/run.js ${folder}`);
+  console.log(`${settings.business.name} is ready.\nOwner's link, which opens the accounts. Keep it like a password:\n${link}\nStart it with: node --env-file-if-exists=.env src/run.js ${folder}`);
 }
 
 async function connect(folder, address) {
@@ -74,6 +76,7 @@ async function connect(folder, address) {
     card = JSON.parse(text);
   } catch { throw new Problem(`Debtlock didn't answer at ${site}. Check the address, and that their Debtlock is running.`); }
   if (card?.example) throw new Problem("That is one of the example sites. It only trades with the other examples.");
+  if (card?.hosted) throw new Problem("Debtlock hosts that business's accounts, and those only connect to other hosted accounts for now.");
   let publicKey;
   try {
     const key = createPublicKey(card.publicKey);
@@ -105,7 +108,7 @@ try {
   if (command === "new") create(folder, values);
   else if (command === "connect") await connect(folder, address);
   else if (command === "link") replaceLink(folder);
-  else throw new Problem("Use one of: new, connect, link. SETUP.md shows each one.");
+  else throw new Problem("Use one of: new, connect, link.");
 } catch (error) {
   if (!(error instanceof Problem) && !error.code?.startsWith("ERR_PARSE_ARGS")) throw error;
   console.error(error.message);

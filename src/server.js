@@ -1,6 +1,5 @@
 // One business: its website, private ledger and link to its direct trading partners.
 import { createServer } from "node:http";
-import { isIP } from "node:net";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { HEADERS, cacheFor, listFiles, policy } from "./files.js";
@@ -11,6 +10,7 @@ import { AiError, MAX_BODY, createAi } from "./ai.js";
 import { Circles, Refused, phase, MAX_FIRMS } from "./circle.js";
 import { addDebt, answerDebt, compare, dropDebt, readRecord, receiveDebt, sharedDebts } from "./debts.js";
 import { booksOf, isId, open, seal } from "./messages.js";
+import { HttpError, Limiter, addressOf, callerOf, readJson } from "./requests.js";
 
 const ROWS = 5;
 const MAX_ROWS = 200;
@@ -23,59 +23,17 @@ const pounds = (pence) => `£${(pence / 100).toFixed(2)}`;
 const ONLY = "debtlock-accounts";
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
-/** Allow `limit` calls per minute for each key. */
-class Limiter {
-  constructor(limit) { this.limit = limit; this.hits = new Map(); }
-  allow(key, now) {
-    const entry = this.hits.get(key);
-    if (!entry || now - entry.start > 60_000) { this.hits.set(key, { start: now, n: 1 }); return true; }
-    entry.n += 1;
-    return entry.n <= this.limit;
-  }
-  sweep(now) { for (const [key, entry] of this.hits) if (now - entry.start > 60_000) this.hits.delete(key); }
-}
-
-/** The visitor's address. A header is believed only when the business's host is known to set it. */
-function addressOf(request, header) {
-  const given = header ? request.headers[header.toLowerCase()] : undefined;
-  return isIP(given ?? "") ? given : request.socket.remoteAddress;
-}
-
-/** Who is calling. One IPv6 visitor holds a whole network of addresses, so those count as one. */
-function callerOf(address = "") {
-  if (!address.includes(":") || address.startsWith("::ffff:")) return address.replace("::ffff:", "");
-  const [start, end] = address.split("%")[0].split("::");
-  const parts = start ? start.split(":") : [];
-  if (end !== undefined) parts.push(...Array(Math.max(0, 8 - parts.length - (end ? end.split(":").length : 0))).fill("0"));
-  return parts.slice(0, 4).join(":");
-}
-
-class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
-
-async function readJson(request, limit = 16 * 1024) {
-  if (!/^application\/json\b/.test(request.headers["content-type"] ?? "")) throw new HttpError(415, "Send JSON.");
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > limit) throw new HttpError(413, "That is too large.");
-    chunks.push(chunk);
-  }
-  let value;
-  try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new HttpError(400, "That isn’t valid JSON."); }
-  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "That isn’t valid JSON.");
-  return value;
-}
-
 /**
  * business: its public details. partners: only the businesses it trades with, with their public keys.
  * owner: for a real business, the fingerprint of the key in its owner's link. Only that link opens its books.
  * Without it, as on the example sites, every visitor gets their own books to try.
+ * guide: the page that shows how to connect another business.
+ * hosting: set when Debtlock hosts these accounts. It makes invites and accepts them.
  * home: Debtlock's own website, which may watch these books when their owner opens it.
  * visitorHeader: set only behind a proxy that puts the visitor's address in this header.
  * pages: the folder with the business's own website. Debtlock adds its files under /debtlock/.
  */
-export function createBusiness({ business, partners, pages, site, owner = null, home = null, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, visitorHeader, log = () => {} }) {
+export function createBusiness({ business, partners, pages, site, owner = null, home = null, guide = null, hosting = null, privateKey, publicKey, dataFile, graceMs, approveMs, ai = {}, visitorHeader, log = () => {} }) {
   const store = new Store(dataFile);
   const circles = new Circles(store, partners, {
     graceMs, approveMs,
@@ -213,7 +171,7 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
     const hidden = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.length > rows]));
     for (const list of Object.values(lists)) list.length = Math.min(list.length, rows);
     return {
-      books: key, only: owner !== null, home, id: business.id, ...lists, hidden,
+      books: key, only: owner !== null, home, guide, invites: hosting !== null, id: business.id, ...lists, hidden,
       owe: side("owe"), owed: side("owed"),
       partners: business.partners.map((id) => ({ id, ...partner(id), owe: store.balance(books, "owe", id), owed: store.balance(books, "owed", id) })),
       rule: circles.rule(books),
@@ -240,11 +198,16 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
   const files = new Map();
   const safe = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const fill = (html) => html.replaceAll("{{site}}", site).replaceAll("{{name}}", safe(business.name)).replace(/\{\{site:(\w+)\}\}/g, (_, id) => partners[id].site);
-  for (const [path, file] of agentFiles({ business, partners, site })) files.set(path, file);
   listFiles(files, pages, "/", fill);
   listFiles(files, WEB, "/debtlock/");
-  const partnerSites = Object.values(partners).map((p) => p.site);
-  const accountsPolicy = policy({ connect: [...partnerSites, ...AI_ACCOUNTS], frames: partnerSites });
+  let accountsPolicy;
+  /** What the page may reach, and what its agents know, depends on who the partners are. */
+  function introduce() {
+    for (const [path, file] of agentFiles({ business, partners, site })) files.set(path, file);
+    const partnerSites = Object.values(partners).map((p) => p.site);
+    accountsPolicy = policy({ connect: [...partnerSites, ...AI_ACCOUNTS], frames: partnerSites });
+  }
+  introduce();
   const headersFor = (path, file) => ({
     ...(file.shared ? { "Access-Control-Allow-Origin": "*" } : {}),
     ...(file.framed ? { "Content-Security-Policy": policy({ framed: true }) } : {}),
@@ -298,7 +261,7 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
       const file = files.get(path);
       if (file) return reply(200, file.data, file.type, headersFor(path, file));
       if (path === "/") return reply(302, "", "text/plain", { Location: "/accounts" });
-      if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, trade: business.trade, publicKey, maxFirms: MAX_FIRMS, example: owner === null }, undefined, { "Access-Control-Allow-Origin": "*" });
+      if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, trade: business.trade, publicKey, maxFirms: MAX_FIRMS, example: owner === null, hosted: hosting !== null }, undefined, { "Access-Control-Allow-Origin": "*" });
       if (path === "/api/receipt") {
         if (!limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
         const found = receipt(store, { business, partners }, needOwner(request), new URLSearchParams(query).get("circle") ?? "");
@@ -357,6 +320,8 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
       } catch { /* No signed record from them, so compare with our own side only. */ }
       return reply(200, { heardFromThem: theirs !== null, ...compare(ours, theirs) });
     }
+    if (hosting && path === "/api/invite") return reply(200, { link: hosting.invite() });
+    if (hosting && path === "/api/connect") return reply(200, hosting.accept(body.invite));
     if (path === "/api/search") circles.search(books, now);
     else if (path === "/api/rule") circles.setRule(books, body.upTo, now);
     else if (path === "/api/debts") addDebt(store, partners, books, body, now);
@@ -395,6 +360,12 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
 
   return {
     answer,
+    /** Start trading with one more business, without a restart. */
+    connect(id, partner) {
+      partners[id] = partner;
+      if (!business.partners.includes(id)) business.partners.push(id);
+      introduce();
+    },
     listen: (port, host) => new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, resolve); }),
     close: () => new Promise((resolve) => {
       closed = true;

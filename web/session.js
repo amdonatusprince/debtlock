@@ -17,6 +17,7 @@ const inUse = (s) => [s.owe.entries, s.owed.entries, s.toConfirm, s.waiting, s.r
 export async function arrive(rows = 5, choose = null) {
   const link = new URLSearchParams(location.hash.slice(1));
   const shared = link.get("books");
+  const adds = link.get("owe"); // Who a new debt is owed to, when the link is for adding one.
   const fresh = link.get("start"); // Debtlock's page opens new books, but never in place of ones already here.
   if (shared || fresh) history.replaceState(null, "", location.pathname + location.search);
   const load = async () => { const s = await call(`/api/state?rows=${rows}`); return s.open ? s : null; };
@@ -29,12 +30,14 @@ export async function arrive(rows = 5, choose = null) {
   }
   if (state?.books && fresh && state.home && fresh !== state.books) {
     // Tell Debtlock's page which books are really open here, so it shows the same ones. It comes straight back.
-    location.replace(`${state.home}/#books=${state.books}&open=${state.id}`);
+    location.replace(`${state.home}/#books=${state.books}&open=${state.id}${adds ? `&owe=${encodeURIComponent(adds)}` : ""}`);
     return new Promise(() => {});
   }
-  if (state || !fresh) return state;
-  await call("/api/books", { books: fresh });
-  return load();
+  if (!state && fresh) {
+    await call("/api/books", { books: fresh });
+    state = await load();
+  }
+  return state && { ...state, adds };
 }
 
 // A link opened in a tab that already shows this page only changes the part after #, so load the page again.

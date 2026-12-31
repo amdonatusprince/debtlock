@@ -11,13 +11,17 @@ const h = (tag, props = {}, ...children) => {
 };
 const store = (area, key, value) => { try { if (value === undefined) return area.getItem(key); area.setItem(key, value); } catch { return null; } };
 
+let adds = null; // The business a new bill is owed to, kept while a site that had books open is opened again.
 let onward = null; // A business that already had books open, and is waiting to be opened again.
 function whichBooks() {
   const link = new URLSearchParams(location.hash.slice(1)), shared = link.get("books");
   onward = link.get("open");
+  adds = link.get("owe");
   if (isId(shared)) {
     history.replaceState(null, "", location.pathname);
     store(localStorage, KEY, shared);
+    // Back from one of the businesses: return to the circle, not to the top of the page.
+    if (!onward) document.querySelector("#try").scrollIntoView({ behavior: "instant" });
     return shared;
   }
   const kept = store(localStorage, KEY);
@@ -30,8 +34,10 @@ function whichBooks() {
 const books = whichBooks();
 const businesses = await fetch("/businesses.json").then((r) => r.json());
 const ring = createRing(document.querySelector("#ring"), businesses);
+const isName = (id) => businesses.some((b) => b.id === id);
 const waiting = businesses.find((b) => b.id === onward);
-if (waiting) location.replace(`${waiting.site}/accounts#books=${books}`);
+if (waiting) location.replace(`${waiting.site}/accounts#books=${books}${isName(adds) ? `&owe=${adds}` : ""}`);
+const after = (id) => businesses[(businesses.findIndex((b) => b.id === id) + 1) % businesses.length].id;
 const nameOf = (id) => businesses.find((b) => b.id === id).name;
 const siteOf = (id) => businesses.find((b) => b.id === id).site;
 let used = false; // Until something is entered, never open these books in place of ones a site already has.
@@ -56,6 +62,8 @@ function combine(answers) {
 
 const step = (title, text, action) => ({ title, text, action });
 const go = (id, label = `Open ${nameOf(id)}`, path) => ({ label, href: open(id, path) });
+/** Open a business with its form ready for what it owes the next one. */
+const owes = (id, label) => ({ label, href: `${open(id)}&owe=${after(id)}` });
 
 /** The one thing to do next, from what the businesses actually say. */
 function whatNext(answers, debts) {
@@ -68,7 +76,7 @@ function whatNext(answers, debts) {
   const waiting = find((a) => a.circle?.phase === "waiting");
   if (waiting) return step("Passing the offer on", "The next owner is being asked.");
   const confirm = find((a) => a.toConfirm > 0);
-  if (confirm) return step(`${nameOf(confirm[0])} has ${confirm[1].toConfirm === 1 ? "a debt" : `${confirm[1].toConfirm} debts`} to confirm`, "It counts once they agree it is right.", go(confirm[0]));
+  if (confirm) return step(`${nameOf(confirm[0])} has ${confirm[1].toConfirm === 1 ? "a bill" : `${confirm[1].toConfirm} bills`} to confirm`, "A bill counts only when both businesses agree on it.", go(confirm[0]));
   const done = lastDone(all);
   if (done) {
     const [id, { circle }] = done.starter;
@@ -76,11 +84,11 @@ function whatNext(answers, debts) {
   }
   const asker = find((a) => sum(a.owe) > 0 && sum(a.owed) > 0);
   const idle = all.find(([, a]) => sum(a.owe) === 0 && sum(a.owed) > 0);
-  if (idle) return step(`Who does ${nameOf(idle[0])} owe?`, "Add the next debt in the chain.", go(idle[0]));
-  if (asker) return step("There may be a way out", `Any of them can look for one. ${nameOf(asker[0])} could start.`, go(asker[0]));
+  if (idle) return step(`What does ${nameOf(idle[0])} owe ${nameOf(after(idle[0]))}?`, "Any amount will do. It joins the next business to the circle.", owes(idle[0], "Add the next bill"));
+  if (asker) return step("They all owe each other", `Open ${nameOf(asker[0])} and press “Find a way out”.`, go(asker[0]));
   if (Object.keys(debts).length) return step("Add the next debt", "Each business adds what it owes, and the other confirms it.", go(all[0][0]));
-  const [first, answer] = all[0];
-  return step("Start with one unpaid bill", `Open ${nameOf(first)} and add something it owes ${nameOf(Object.keys(answer.owe)[0])}. Then you’ll confirm it on the other website.`, go(first));
+  const first = all[0][0];
+  return step(`What does ${nameOf(first)} owe ${nameOf(after(first))}?`, "Any amount will do. Next, the other business confirms it on its own website.", owes(first, "Add the first bill"));
 }
 const sum = (side) => Object.values(side).reduce((a, b) => a + b, 0);
 
@@ -94,13 +102,25 @@ function lastDone(all) {
   return members.length > 1 && newest < starter[1].circle.at ? { starter, members } : null;
 }
 
+const stages = [...document.querySelectorAll("#stages li")];
+/** Show how far the circle has got: bills, then a way out, then approvals. */
+function mark(all) {
+  const has = (...phases) => all.some(([, a]) => phases.includes(a.circle?.phase));
+  const linked = all.every(([, a]) => sum(a.owe) > 0 && sum(a.owed) > 0);
+  const now = lastDone(all) ? 3 : has("offer", "waiting", "finishing") ? 2 : linked ? 1 : 0;
+  stages.forEach((item, i) => {
+    item.classList.toggle("done", i < now);
+    if (i === now) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
+  });
+}
+
 let written = "";
 function write({ title, text, action }) {
   const key = JSON.stringify([title, text, action]);
   if (key === written) return;
   written = key;
   const focused = next.contains(document.activeElement);
-  next.replaceChildren(h("h2", {}, title), h("p", {}, text), action && h("a", { className: "button", href: action.href }, action.label));
+  next.replaceChildren(h("h3", {}, title), h("p", {}, text), action && h("a", { className: "button", href: action.href }, action.label));
   next.setAttribute("aria-busy", "false");
   if (focused) next.querySelector("a")?.focus();
 }
@@ -118,6 +138,7 @@ async function look() {
   const answers = new Map((await Promise.all(businesses.map(async (b) => [b.id, await ask(b)]))).filter(([, a]) => a));
   if (!answers.size) return write(step("The businesses can’t be reached", "This page tries again every few seconds."));
   const all = [...answers];
+  mark(all);
   used ||= all.some(([, a]) => a.changedAt > 0);
   const view = combine(answers);
   view.caption = Object.keys(view.debts).length ? "owed in all" : "Nothing owed yet";

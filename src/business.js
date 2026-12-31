@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { createBusiness } from "./server.js";
 
 /** The most AI calls this business makes in a day. A setting that isn't a whole number stops the start. */
-function dailyCalls(text) {
+export function dailyCalls(text) {
   if (!text) return undefined;
   if (!/^\d{1,7}$/.test(text)) throw new Error("AI_DAILY_CALLS must be a whole number.");
   return Number(text);

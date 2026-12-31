@@ -45,11 +45,11 @@ function rebuild(body) {
   };
 }
 
-export function createAi({ key, url = DEFAULT_URL, perOwner = 150, perAddress = 300, perDay = 500 }, store, log) {
+export function createAi({ key, url = DEFAULT_URL, perOwner = 150, perAddress = 300, perDay = 500, spare = () => true }, store, log) {
   return async function chat(body, { books, caller }, response, headers, now) {
     if (!key) throw new AiError(503, "The assistant isn’t switched on here. Connect your own AI account in AI settings.");
     const request = rebuild(body);
-    if (!store.countCall(`books:${books}`, perOwner, now) || !store.countCall(`from:${caller}`, perAddress, now) || !store.countCall("all", perDay, now)) {
+    if (!store.countCall(`books:${books}`, perOwner, now) || !store.countCall(`from:${caller}`, perAddress, now) || !store.countCall("all", perDay, now) || !spare(now)) {
       throw new AiError(429, "The assistant has reached today’s limit. It starts again tomorrow, or connect your own AI account in AI settings.");
     }
     const stop = new AbortController();

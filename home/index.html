@@ -21,7 +21,7 @@
 <body>
 <header>
   <a class="name" href="/" aria-current="page">Debtlock</a>
-  <nav aria-label="Main"><a href="#how">How it works</a><a href="#try">Try it</a><a href="#add">Add it to your site</a></nav>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#try">Try it</a><a href="#add">Get Debtlock</a></nav>
 </header>
 <main>
 <section class="top">
@@ -31,7 +31,7 @@
   </div>
   <div class="act" id="act" aria-live="polite">
     <p>Say four local firms have £3,550 of unpaid bills.</p>
-    <button type="button">Cancel the circle</button>
+    <div><button type="button">Cancel the circle</button></div>
   </div>
   <div class="ring" id="example"></div>
 </section>
@@ -50,8 +50,13 @@
 </section>
 <section class="try" id="try">
   <div class="words">
-    <h2>Try it yourself</h2>
-    <p>Here are four businesses with their own websites and their own accounts. You play all four owners.</p>
+    <h2>Clear a circle across four websites</h2>
+    <p>Each of these businesses has its own website, accounts and agent. You run all four.</p>
+    <ol class="stages" id="stages">
+      <li>Give each business a bill it owes the next one</li>
+      <li>Have one of them look for a way out</li>
+      <li>Approve it as all four owners</li>
+    </ol>
     <div class="next" id="next" aria-live="polite" aria-busy="true"></div>
   </div>
   <div class="ring" id="ring"></div>
@@ -60,18 +65,28 @@
   <h2>What owners ask first</h2>
   <dl>
     <div><dt>Do I lose anything?</dt><dd>No. What you owe and what you’re owed fall by the same amount. You’re exactly as well off, with less to pay and less to chase.</dd></div>
-    <div><dt>Who sees my books?</dt><dd>Nobody sees them all. A business you trade with sees only the debts you share, and the most a search through you could clear.</dd></div>
+    <div><dt>Who sees my books?</dt><dd>No other business sees them all. A business you trade with sees only the debts you share, and the most a search through you could clear.</dd></div>
     <div><dt>Can the AI spend or cancel anything?</dt><dd>No. It reads invoices, writes drafts and checks with the other firm’s assistant when your records disagree. Only you can approve.</dd></div>
     <div><dt>What if someone says no?</dt><dd>Then nothing changes for anyone. Either every debt in the circle drops, or none do.</dd></div>
   </dl>
 </section>
 <section class="add" id="add">
   <div>
-    <h2>Put it on your own website</h2>
-    <p>Debtlock runs on your side, so your records stay with you. Give it its own page, link to it from your site, and connect the businesses you already trade with.</p>
+    <h2>Get Debtlock for your business</h2>
     <p>You don’t need the whole high street to join. Three firms can make a circle, and every new one opens more ways to close it.</p>
   </div>
-  <a class="button" href="https://github.com/amdonatusprince/debtlock/blob/main/SETUP.md">See the setup guide</a>
+  <div class="ways">
+    <div>
+      <h3>No website or developer?</h3>
+      <p>Type your business name and get an accounts page. Then send a link to the firms you trade with. Debtlock keeps the records for you.</p>
+      <a class="button" href="/start">Create my accounts page</a>
+    </div>
+    <div>
+      <h3>Have your own server?</h3>
+      <p>Run Debtlock beside your website, so your records stay with you.</p>
+      <a class="button quiet" href="/setup">See the setup guide</a>
+    </div>
+  </div>
 </section>
 <section class="check" id="check">
   <div>

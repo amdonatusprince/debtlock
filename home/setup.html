@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Put Debtlock on your website</title>
+<meta name="description" content="Set up Debtlock beside the website you already have, and connect the businesses you trade with.">
+<meta name="theme-color" content="#b4e6cc">
+<meta property="og:title" content="Put Debtlock on your website">
+<meta property="og:description" content="Set it up beside the website you already have, and connect the businesses you trade with.">
+<meta property="og:image" content="{{site}}/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/setup.js"></script>
+</head>
+<body>
+<header>
+  <a class="name" href="/">Debtlock</a>
+  <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#try">Try it</a><a href="/#add">Get Debtlock</a></nav>
+</header>
+<main class="guide">
+<section class="lead">
+  <div class="words">
+    <h1>Put Debtlock on your website</h1>
+    <p>You keep the website you have. Debtlock runs beside it at its own address, on your own server, so your records stay with you.</p>
+    <p>If someone else looks after your website, send them this page. With no server or developer, <a href="/start">create an accounts page here</a> instead.</p>
+  </div>
+  <form class="yours" id="yours" autocomplete="off">
+    <h2>Your business</h2>
+    <p>Fill this in and the steps below use your details. They stay in this browser.</p>
+    <label>Business name <input name="name" maxlength="80" autocomplete="organization"></label>
+    <label>What you do <input name="trade" maxlength="80"></label>
+    <label>Address for your accounts <span class="hint" id="site-hint">Such as accounts.yourbusiness.com</span><input name="site" inputmode="url" autocomplete="url" aria-describedby="site-hint site-error"><span class="wrong" id="site-error" hidden>Use an address you own, such as accounts.yourbusiness.com.</span></label>
+  </form>
+</section>
+<section class="steps">
+  <p>You need a server that stays on, with <a href="https://nodejs.org">Node.js</a> 22.13 or newer, and an address that points to it.</p>
+  <ol>
+    <li>
+      <h2>Download Debtlock</h2>
+      <p>Run this on your server.</p>
+      <pre><code>curl -fsSL {{site}}/debtlock.tgz | tar -xz
+cd debtlock</code></pre>
+    </li>
+    <li>
+      <h2>Set up your business</h2>
+      <pre><code>node src/join.js new data/accounts --name "<b data-fill="name">Riverside Café</b>" --trade "<b data-fill="trade">café, sells lunches</b>" --site https://<b data-fill="site">accounts.riversidecafe.com</b></code></pre>
+      <p>This makes your accounts page and your signing key in <code>data/accounts</code>. Back that folder up, because your records are kept there too.</p>
+      <p>It also prints your owner’s link. Anyone with the link can open your accounts, so keep it like a password.</p>
+    </li>
+    <li>
+      <h2>Start it</h2>
+      <pre><code>node --env-file-if-exists=.env src/run.js data/accounts</code></pre>
+      <p>Then point your web server at it, so people reach it over https. With <a href="https://caddyserver.com">Caddy</a>, this is all you need:</p>
+      <pre><code><b data-fill="site">accounts.riversidecafe.com</b> {
+    reverse_proxy 127.0.0.1:4100 {
+        header_up X-Real-IP {remote_host}
+    }
+}</code></pre>
+      <p>Put these settings in a file called <code>.env</code>. The first counts each visitor separately. The second switches on the assistant, using your own Google Gemini key.</p>
+      <pre><code>VISITOR_HEADER=x-real-ip
+GEMINI_API_KEY=</code></pre>
+    </li>
+    <li>
+      <h2>Open your accounts</h2>
+      <p>Open your owner’s link. You stay signed in on that browser, and anyone without the link sees nothing. If the link is lost or someone else has seen it, make a new one and restart Debtlock.</p>
+      <pre><code>node src/join.js link data/accounts</code></pre>
+    </li>
+    <li>
+      <h2>Add a button to your website</h2>
+      <pre><code>&lt;a href="https://<b data-fill="site">accounts.riversidecafe.com</b>/accounts"&gt;Accounts&lt;/a&gt;</code></pre>
+      <p>On Wix, Squarespace or Shopify, add a button and give it that address. To match your brand, change the colours at the top of <code>data/accounts/site/style.css</code>.</p>
+    </li>
+    <li>
+      <h2>Connect the businesses you trade with</h2>
+      <p>They need Debtlock too. Use the address of their accounts.</p>
+      <form class="yours" id="theirs" autocomplete="off"><label>Their address <input name="partner" inputmode="url" aria-describedby="partner-error"><span class="wrong" id="partner-error" hidden>Use their accounts address, such as accounts.yoursupplier.com.</span></label></form>
+      <pre><code>node src/join.js connect data/accounts https://<b data-fill="partner">accounts.yoursupplier.com</b></code></pre>
+      <p>You’ll see two short codes. Call them and check you both see the same two, so you know you connected to the right business. They connect to you the same way, then you both restart Debtlock.</p>
+    </li>
+    <li>
+      <h2>Clear your first debt</h2>
+      <p>Add what you owe or are owed, and let the other business confirm it. Then press “Find a way out”. Three connected businesses are enough to make a circle.</p>
+    </li>
+  </ol>
+</section>
+<section class="add">
+  <div>
+    <h2>Want to see it working first?</h2>
+    <p>Run four example businesses and clear a circle between them.</p>
+  </div>
+  <a class="button" href="/#try">Try it on four websites</a>
+</section>
+</main>
+<footer><p>Debtlock</p><a href="https://github.com/amdonatusprince/debtlock">Source code on GitHub</a></footer>
+</body>
+</html>

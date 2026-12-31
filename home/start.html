@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create your accounts page, Debtlock</title>
+<meta name="description" content="Type your business name and start clearing debts. You don’t need a website or a developer.">
+<meta name="theme-color" content="#b4e6cc">
+<meta property="og:title" content="Create your accounts page">
+<meta property="og:description" content="Type your business name and start clearing debts. You don’t need a website or a developer.">
+<meta property="og:image" content="{{site}}/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/start.js"></script>
+</head>
+<body>
+<header>
+  <a class="name" href="/">Debtlock</a>
+  <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#try">Try it</a><a href="/#add">Get Debtlock</a></nav>
+</header>
+<main class="guide">
+<section class="lead">
+  <div class="words">
+    <h1 id="title">Create your accounts page</h1>
+    <p id="about">You don’t need a website or a developer. Type your business name, then send a link to the firms you trade with.</p>
+    <p>Debtlock keeps these records for you. To keep them on your own server, <a href="/setup">run it yourself</a>.</p>
+  </div>
+  <div id="card">
+    <form class="yours" id="start" novalidate>
+      <h2>Your business</h2>
+      <label>Business name <input name="name" maxlength="80" autocomplete="organization" required aria-describedby="name-error"><span class="wrong" id="name-error" hidden>Enter your business name.</span></label>
+      <label>What you do <span class="hint" id="trade-hint">Such as café, sells lunches</span><input name="trade" maxlength="80" autocomplete="off" required aria-describedby="trade-hint trade-error"><span class="wrong" id="trade-error" hidden>Say what you do in a few words.</span></label>
+      <p class="wrong" id="refused" role="alert" hidden></p>
+      <button>Create my accounts page</button>
+      <noscript>Turn on JavaScript to create your page.</noscript>
+    </form>
+  </div>
+</section>
+</main>
+<footer><p>Debtlock</p><a href="https://github.com/amdonatusprince/debtlock">Source code on GitHub</a></footer>
+</body>
+</html>
