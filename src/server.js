@@ -9,7 +9,7 @@ import { agentFiles } from "./agents.js";
 import { AiError, MAX_BODY, createAi } from "./ai.js";
 import { Circles, Refused, phase, MAX_FIRMS } from "./circle.js";
 import { addDebt, answerDebt, compare, dropDebt, readRecord, receiveDebt, sharedDebts } from "./debts.js";
-import { isId, open, seal } from "./messages.js";
+import { booksOf, isId, open, seal } from "./messages.js";
 
 const ROWS = 5;
 const MAX_ROWS = 200;
@@ -32,6 +32,15 @@ class Limiter {
   sweep(now) { for (const [key, entry] of this.hits) if (now - entry.start > 60_000) this.hits.delete(key); }
 }
 
+/** Who is calling. One IPv6 visitor holds a whole network of addresses, so those count as one. */
+function callerOf(address = "") {
+  if (!address.includes(":") || address.startsWith("::ffff:")) return address.replace("::ffff:", "");
+  const [start, end] = address.split("%")[0].split("::");
+  const parts = start ? start.split(":") : [];
+  if (end !== undefined) parts.push(...Array(Math.max(0, 8 - parts.length - (end ? end.split(":").length : 0))).fill("0"));
+  return parts.slice(0, 4).join(":");
+}
+
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 
 async function readJson(request, limit = 16 * 1024) {
@@ -44,8 +53,8 @@ async function readJson(request, limit = 16 * 1024) {
     chunks.push(chunk);
   }
   let value;
-  try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new HttpError(400, "That isn't valid JSON."); }
-  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "That isn't valid JSON.");
+  try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new HttpError(400, "That isn’t valid JSON."); }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "That isn’t valid JSON.");
   return value;
 }
 
@@ -62,8 +71,10 @@ export function createBusiness({ business, partners, pages, site, home = null, p
     check: (slip, facts) => readSlip(slip, partners[facts.by].publicKey, { debtor: business.id, creditor: business.id, ...facts }) !== null,
   });
   const chat = createAi(ai, store, log);
-  const cookieName = `debtlock_${business.id}`;
   const secure = site.startsWith("https:");
+  // With this prefix, a browser refuses a cookie of the same name set by a neighbouring address.
+  const cookieName = `${secure ? "__Host-" : ""}debtlock_${business.id}`;
+  const always = { ...HEADERS, ...(secure ? { "Strict-Transport-Security": "max-age=31536000" } : {}) };
   const limits = { open: new Limiter(30), act: new Limiter(120), read: new Limiter(600), peer: new Limiter(3000), ai: new Limiter(40) };
   const partnerName = (id) => partners[id]?.name ?? "A business";
   const partner = (id) => ({ name: partnerName(id), site: partners[id]?.site ?? null });
@@ -80,8 +91,8 @@ export function createBusiness({ business, partners, pages, site, home = null, p
     busy.add(partner);
     try {
       while (!closed) {
-        const item = store.get("SELECT * FROM outbox WHERE partner = ? ORDER BY seq LIMIT 1", partner);
-        if (!item || item.next_at > Date.now()) return;
+        const item = store.nextMessage(partner, Date.now());
+        if (!item) return;
         const envelope = seal(privateKey, { id: item.id, books: item.books, from: business.id, to: partner, type: item.type, body: JSON.parse(item.body) }, Date.now());
         let status = 0;
         try {
@@ -93,14 +104,16 @@ export function createBusiness({ business, partners, pages, site, home = null, p
           await reply.arrayBuffer();
         } catch { /* The partner is offline. Try again later. */ }
         if (closed) return;
-        const settled = status === 200 || (status >= 400 && status < 500 && status !== 429 && status !== 408);
+        // A refused signature or time can come right again, so only a message they will never take is dropped.
+        const settled = status === 200 || (status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status));
         if (settled) {
           if (status !== 200) log(`${partner} refused a ${item.type} message (${status})`);
           store.run("DELETE FROM outbox WHERE seq = ?", item.seq);
         } else {
           const wait = Math.min(30_000, 250 * 2 ** Math.min(item.tries, 7));
           store.run("UPDATE outbox SET tries = tries + 1, next_at = ? WHERE seq = ?", Date.now() + wait, item.seq);
-          return;
+          // Offline or busy, so leave them alone for now. Otherwise only this set of books has to wait.
+          if (status === 0 || status === 429) return;
         }
       }
     } finally {
@@ -124,37 +137,39 @@ export function createBusiness({ business, partners, pages, site, home = null, p
 
   function ownerSession(request) {
     const cookie = (request.headers.cookie ?? "").split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
-    const token = cookie?.slice(cookieName.length + 1);
-    if (!isId(token)) return null;
+    // The owner's key stays in their own cookie. We keep only what it opens.
+    const [token, key] = cookie?.slice(cookieName.length + 1).split(".") ?? [];
+    if (!isId(token) || !isId(key)) return null;
     const session = store.get("SELECT books, created_at FROM sessions WHERE token_hash = ? AND created_at > ?", digest(token), Date.now() - KEEP);
-    return session ? { ...session, token } : null;
+    return session?.books === booksOf(key) ? { ...session, token, key } : null;
   }
   function needOwner(request) {
     const session = ownerSession(request);
     if (!session) throw new HttpError(401, "Open your books first.");
     return session.books;
   }
-  const signedIn = (token) => ({
-    "Set-Cookie": `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${KEEP / 1000}${secure ? "; Secure" : ""}`,
+  const signedIn = (token, key) => ({
+    "Set-Cookie": `${cookieName}=${token}.${key}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${KEEP / 1000}${secure ? "; Secure" : ""}`,
   });
   /** Books in use stay open: once a day, count the time again from now. */
   function renew(session, now) {
     if (now - session.created_at < 24 * 60 * 60 * 1000) return {};
     store.run("UPDATE sessions SET created_at = ? WHERE token_hash = ?", now, digest(session.token));
     store.touch(session.books, now);
-    return signedIn(session.token);
+    return signedIn(session.token, session.key);
   }
 
   // ---- What the owner's page shows ----
 
-  function view(books, rows = ROWS) {
+  /** key: only given where one visitor holds all the businesses' books, so links can carry it. */
+  function view(books, rows = ROWS, key = null) {
     const side = (direction) => {
-      // Confirmed debts, then what circles have taken off them.
+      // Confirmed debts and what circles have taken off them, newest first.
       const entries = store.all(`
         SELECT 'debt' AS kind, partner, reason, amount, asked, answer, NULL AS circle, created_at AS at, rowid AS n FROM debts WHERE books = ?1 AND direction = ?2 AND status = 'confirmed'
         UNION ALL
         SELECT 'cut', partner, NULL, -amount, NULL, NULL, circle, created_at, rowid FROM receipts WHERE books = ?1 AND direction = ?2
-        ORDER BY kind DESC, at, n LIMIT ?3`, books, direction, rows + 1);
+        ORDER BY at DESC, n DESC LIMIT ?3`, books, direction, rows + 1);
       return {
         total: business.partners.reduce((sum, id) => sum + store.balance(books, direction, id), 0),
         entries: entries.slice(0, rows).map((e) => ({ ...partner(e.partner), reason: e.reason, amount: e.amount, asked: e.asked, answer: e.answer, circle: e.circle })),
@@ -167,20 +182,25 @@ export function createBusiness({ business, partners, pages, site, home = null, p
       owed: { ...partner(c.debtor), before: store.balance(books, "owed", c.debtor) + (c.owed === "cut" ? c.amount : 0) },
       firms: c.role === "starter" ? c.firms : null,
     });
-    const latest = store.get("SELECT * FROM circles WHERE books = ? ORDER BY (ending IS NULL AND NOT (owe = 'cut' AND owed = 'cut')) DESC, created_at DESC, rowid DESC LIMIT 1", books);
+    const latest = store.get(`SELECT * FROM circles WHERE books = ? ORDER BY (ending IS NULL AND NOT (owe = 'cut' AND owed = 'cut')
+      AND NOT (owe = 'claimed' AND owe_deadline < ?)) DESC, created_at DESC, rowid DESC LIMIT 1`, books, Date.now());
     const search = store.get("SELECT created_at, batch FROM searches WHERE books = ? ORDER BY created_at DESC, rowid DESC LIMIT 1", books);
     let searching = null;
     if (search && !(latest && (latest.batch === search.batch || latest.created_at >= search.created_at))) {
       searching = Date.now() - search.created_at < SEARCH_WAIT ? "looking" : "none";
     }
     const row = (d) => ({ id: d.id, direction: d.direction, partner: d.partner, ...partner(d.partner), amount: d.amount, reason: d.reason });
+    const lists = {
+      toConfirm: store.all("SELECT * FROM debts WHERE books = ? AND status = 'to_confirm' ORDER BY created_at LIMIT ?", books, rows + 1).map(row),
+      waiting: store.all("SELECT * FROM debts WHERE books = ? AND status = 'waiting' ORDER BY created_at DESC LIMIT ?", books, rows + 1).map(row),
+      refused: store.all("SELECT * FROM debts WHERE books = ? AND status = 'refused' AND mine = 1 ORDER BY created_at DESC LIMIT ?", books, rows + 1).map((d) => ({ ...row(d), answer: d.answer })),
+    };
+    const hidden = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.length > rows]));
+    for (const list of Object.values(lists)) list.length = Math.min(list.length, rows);
     return {
-      books, home, id: business.id,
+      books: key, home, id: business.id, ...lists, hidden,
       owe: side("owe"), owed: side("owed"),
       partners: business.partners.map((id) => ({ id, ...partner(id), owe: store.balance(books, "owe", id), owed: store.balance(books, "owed", id) })),
-      toConfirm: store.all("SELECT * FROM debts WHERE books = ? AND status = 'to_confirm' ORDER BY created_at LIMIT 10", books).map(row),
-      waiting: store.all("SELECT * FROM debts WHERE books = ? AND status = 'waiting' ORDER BY created_at DESC LIMIT 10", books).map(row),
-      refused: store.all("SELECT * FROM debts WHERE books = ? AND status = 'refused' AND mine = 1 ORDER BY created_at DESC LIMIT 10", books).map((d) => ({ ...row(d), answer: d.answer })),
       rule: circles.rule(books),
       searching,
       circle: latest && searching === null ? describe(latest) : null,
@@ -189,11 +209,11 @@ export function createBusiness({ business, partners, pages, site, home = null, p
 
   /** What Debtlock's own page draws: balances and progress, with no reasons or notes. */
   function watch(books) {
-    const { partners: all, toConfirm, searching, circle } = view(books, 1);
+    const { partners: all, searching, circle } = view(books, 1);
     const c = circle && store.get("SELECT * FROM circles WHERE id = ?", circle.id);
     return {
       owe: Object.fromEntries(all.map((p) => [p.id, p.owe])), owed: Object.fromEntries(all.map((p) => [p.id, p.owed])),
-      toConfirm: toConfirm.length, searching,
+      toConfirm: store.get("SELECT count(*) AS n FROM debts WHERE books = ? AND status = 'to_confirm'", books).n, searching,
       changedAt: store.get("SELECT max(created_at) AS at FROM debts WHERE books = ?", books).at ?? 0,
       circle: c && { id: c.id, phase: circle.phase, amount: c.amount, starter: c.role === "starter", owe: c.creditor, owed: c.debtor, reference: c.lock?.slice(0, 8) ?? null, at: c.created_at },
     };
@@ -218,10 +238,10 @@ export function createBusiness({ business, partners, pages, site, home = null, p
   async function handle(request, response) {
     const now = Date.now();
     const [path, query = ""] = request.url.split("?", 2);
-    const caller = request.socket.remoteAddress ?? "";
+    const caller = callerOf(request.socket.remoteAddress);
     const reply = (status, body, type = "application/json; charset=utf-8", extra = {}) => {
       const data = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
-      response.writeHead(status, { ...HEADERS, "Content-Type": type, "Cache-Control": path.startsWith("/api/") || path.startsWith("/peer/") ? "no-store" : cacheFor(type), ...extra });
+      response.writeHead(status, { ...always, "Content-Type": type, "Cache-Control": path.startsWith("/api/") || path.startsWith("/peer/") ? "no-store" : cacheFor(type), ...extra });
       response.end(request.method === "HEAD" ? undefined : data);
     };
 
@@ -238,9 +258,9 @@ export function createBusiness({ business, partners, pages, site, home = null, p
       const share = { "Access-Control-Allow-Origin": home, Vary: "Origin" };
       if (request.method === "OPTIONS") return reply(204, "", undefined, { ...share, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
       if (request.method !== "POST" || !limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
-      const { books } = await readJson(request);
-      if (!isId(books)) throw new HttpError(400, "That link isn't valid.");
-      return reply(200, watch(books), undefined, share);
+      const { books: key } = await readJson(request);
+      if (!isId(key)) throw new HttpError(400, "That link isn’t valid.");
+      return reply(200, watch(booksOf(key)), undefined, share);
     }
 
     // A partner's agent asks, through our own bridge page, for the debts we share with that partner.
@@ -248,7 +268,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
       if (!limits.peer.allow(caller, now)) throw new HttpError(429, "Slow down.");
       const { pass } = await readJson(request);
       let asked;
-      try { asked = open(pass, { me: business.id, partners, types: ["ask"] }, now); } catch { throw new HttpError(401, "This pass isn't valid."); }
+      try { asked = open(pass, { me: business.id, partners, types: ["ask"] }, now); } catch { throw new HttpError(401, "This pass isn’t valid."); }
       const debts = sharedDebts(store, asked.books, asked.from);
       const who = (d) => (d.direction === "owe" ? `${business.name} owes ${partnerName(asked.from)}` : `${partnerName(asked.from)} owes ${business.name}`);
       const state = { confirmed: "confirmed by both", waiting: `waiting for ${partnerName(asked.from)} to confirm`, to_confirm: `waiting for ${business.name} to confirm`, refused: "refused" };
@@ -263,6 +283,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
       if (file) return reply(200, file.data, file.type, headersFor(path, file));
       if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, publicKey, maxFirms: MAX_FIRMS }, undefined, { "Access-Control-Allow-Origin": "*" });
       if (path === "/api/receipt") {
+        if (!limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
         const found = receipt(store, { business, partners }, needOwner(request), new URLSearchParams(query).get("circle") ?? "");
         if (!found) throw new HttpError(404, "There is no receipt here for that.");
         return reply(200, found);
@@ -271,8 +292,8 @@ export function createBusiness({ business, partners, pages, site, home = null, p
         if (!limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
         const rows = Number(new URLSearchParams(query).get("rows") ?? ROWS);
         const session = ownerSession(request);
-        if (!session) return reply(200, { books: null });
-        return reply(200, view(session.books, Number.isInteger(rows) && rows > 0 ? Math.min(rows, MAX_ROWS) : ROWS), undefined, renew(session, now));
+        if (!session) return reply(200, { open: false });
+        return reply(200, { open: true, ...view(session.books, Number.isInteger(rows) && rows > 0 ? Math.min(rows, MAX_ROWS) : ROWS, home && session.key) }, undefined, renew(session, now));
       }
       const lost = files.get("/404");
       if (lost && !/^\/(api|ai|peer|debtlock|runtime|bridge|\.well-known)\//.test(path)) return reply(404, lost.data, lost.type);
@@ -286,18 +307,19 @@ export function createBusiness({ business, partners, pages, site, home = null, p
     if (path === "/api/books") {
       if (!limits.open.allow(caller, now)) throw new HttpError(429, "Too many books opened. Try again in a minute.");
       const body = await readJson(request);
-      if (body.books !== undefined && !isId(body.books)) throw new HttpError(400, "That link isn't valid.");
-      const books = body.books ?? randomBytes(24).toString("base64url");
+      if (body.books !== undefined && !isId(body.books)) throw new HttpError(400, "That link isn’t valid.");
+      const key = body.books ?? randomBytes(24).toString("base64url");
+      const books = booksOf(key);
       if (!store.openBooks(books, now)) throw new HttpError(503, "This service is full. Try again later.");
       const token = randomBytes(32).toString("base64url");
-      store.run("INSERT INTO sessions VALUES (?, ?, ?)", digest(token), books, now);
-      return reply(200, { books }, undefined, signedIn(token));
+      store.addSession(digest(token), books, now);
+      return reply(200, { books: key }, undefined, signedIn(token, key));
     }
 
     const books = needOwner(request);
     if (path === "/ai/chat/completions") {
       if (!limits.ai.allow(books, now)) throw new AiError(429, "That is a lot of questions at once. Try again in a minute.");
-      return chat(await readJson(request, MAX_BODY), { books, caller }, response, HEADERS, now);
+      return chat(await readJson(request, MAX_BODY), { books, caller }, response, always, now);
     }
     if (!limits.act.allow(books, now)) throw new HttpError(429, "Slow down and try again in a minute.");
     const body = await readJson(request, path === "/api/compare" ? 96 * 1024 : undefined);
@@ -338,7 +360,7 @@ export function createBusiness({ business, partners, pages, site, home = null, p
       const message = known ? error.message : "Something went wrong. Try again.";
       // The assistant shows a plain-text reply to the owner as it is.
       const plain = request.url.startsWith("/ai/");
-      response.writeHead(status, { ...HEADERS, "Content-Type": plain ? "text/plain; charset=utf-8" : "application/json; charset=utf-8", "Cache-Control": "no-store", Connection: "close" });
+      response.writeHead(status, { ...always, "Content-Type": plain ? "text/plain; charset=utf-8" : "application/json; charset=utf-8", "Cache-Control": "no-store", Connection: "close" });
       response.end(plain ? message : JSON.stringify({ error: message }));
     });
   });

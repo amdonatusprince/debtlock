@@ -22,7 +22,7 @@ function start() {
   engine = new Engine({ originUrl: location.origin, ...account() });
   engine.onConsent = async ({ peerLabel, requestText }) => {
     status("");
-    const yes = await askCard({ title: `Ask ${peerLabel}?`, text: `Their assistant will see your business name and this question: ${requestText}`, yes: "Ask them", no: "Don't ask" });
+    const yes = await askCard({ title: `Ask ${peerLabel}?`, text: `Their assistant will see your business name and this question: ${requestText}`, yes: "Ask them", no: "Don’t ask" });
     status(yes ? `Asking ${peerLabel}` : "Carrying on without them");
     return yes ? "allow" : "decline";
   };
@@ -44,7 +44,7 @@ const log = h("div", { className: "dl-log", hidden: true, tabIndex: 0, role: "lo
 const line = h("p", { className: "dl-status", role: "status" });
 const status = (text) => { line.textContent = text && `${text}…`; };
 const say = h("textarea", {
-  id: "dl-say", name: "message", rows: 1, maxLength: 2000, placeholder: "Who do we owe the most?", "data-agent-check": "input",
+  id: "dl-say", name: "message", rows: 1, maxLength: 2000, "data-agent-check": "input",
   oninput: () => grow(),
   onkeydown: (event) => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); }
@@ -67,7 +67,7 @@ function suggest() {
   const s = state();
   const ask = s.toConfirm[0];
   const list = [
-    ask && `Is ${ask.name}'s ${money(ask.amount)} right?`,
+    ask && `Is ${ask.name}’s ${money(ask.amount)} right?`,
     s.owe.total > 0 && "Who do we owe the most?",
     s.owe.total > 0 && !s.circle && "Is there a way out of what we owe?",
     "How does cancelling debts work?",
@@ -109,7 +109,7 @@ async function send() {
     engine.onAnswerDelta = (delta) => { words += delta; if (words.trim()) write(plain(words)); };
     const request = [text || "Add the debts in this document.", sent && `(The owner attached a document named "${sent.name.replace(/[^\w .-]/g, "").slice(0, 60)}".)`].filter(Boolean).join("\n");
     const result = await engine.runTurn(request);
-    write(plain(result.text) || "I couldn't answer that. Try asking another way.");
+    write(plain(result.text) || "I couldn’t answer that. Try asking another way.");
   } catch (error) {
     answer?.remove();
     const failed = bubble("them", friendly(error));
@@ -131,7 +131,7 @@ const plain = (text) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,4} /g
 function friendly(error) {
   const text = String(error?.message ?? "");
   if (error?.name === "TimeoutError" || /used all \d+|deadline|timed out/i.test(text)) return "That took too long. Try asking for one thing at a time.";
-  if (error instanceof TypeError) return "The assistant couldn't be reached. Try again.";
+  if (error instanceof TypeError) return "The assistant couldn’t be reached. Try again.";
   if (/⚙|HTTP|status \d/.test(text)) return "Your AI account refused that. Check it in AI settings.";
   return text || "Something went wrong. Try again.";
 }
@@ -153,5 +153,5 @@ export async function startTalk(place, getState) {
   document.addEventListener("debtlock:shown", () => { if (!ideas.hidden) suggest(); });
   place.addEventListener("dragover", (event) => event.preventDefault());
   place.addEventListener("drop", (event) => { event.preventDefault(); if (event.dataTransfer.files[0]) choose(event.dataTransfer.files[0]); });
-  await finishSignIn().catch(() => toast("The Otari sign-in didn't work. Try again."));
+  await finishSignIn().catch(() => toast("The Otari sign-in didn’t work. Try again."));
 }

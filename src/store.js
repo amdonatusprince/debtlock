@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS outbox (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, books TEXT NOT NULL, partner TEXT NOT NULL,
   type TEXT NOT NULL, body TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
   next_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS outbox_order ON outbox (partner, books, seq);
 CREATE TABLE IF NOT EXISTS rules (books TEXT PRIMARY KEY, up_to INTEGER NOT NULL CHECK (up_to > 0), set_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS ai_calls (day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who));
 `;
@@ -43,6 +44,8 @@ CREATE TABLE IF NOT EXISTS ai_calls (day TEXT NOT NULL, who TEXT NOT NULL, n INT
 const DAY = 24 * 60 * 60 * 1000;
 export const KEEP = 180 * DAY;
 const MAX_BOOKS = 20_000;
+const MAX_SESSIONS = 20;
+const UNUSED = "NOT EXISTS (SELECT 1 FROM debts WHERE debts.books = books.id)";
 
 export class Store {
   constructor(file) {
@@ -91,10 +94,28 @@ export class Store {
   openBooks(books, now) {
     return this.tx(() => {
       if (this.touch(books, now)) return true;
-      if (this.get("SELECT count(*) AS n FROM books").n >= MAX_BOOKS) return false;
+      if (this.get("SELECT count(*) AS n FROM books").n >= MAX_BOOKS) {
+        // Make room from books opened over an hour ago and never written in.
+        const spare = this.get(`SELECT id FROM books WHERE used_at < ? AND ${UNUSED} ORDER BY used_at LIMIT 1`, now - DAY / 24);
+        if (!spare) return false;
+        this.remove(spare.id);
+      }
       this.run("INSERT INTO books VALUES (?, ?, ?)", books, now, now);
       return true;
     });
+  }
+
+  /** Remember one browser. Only the latest few for each set of books are kept. */
+  addSession(hash, books, now) {
+    this.tx(() => {
+      this.run("INSERT INTO sessions VALUES (?, ?, ?)", hash, books, now);
+      this.run("DELETE FROM sessions WHERE books = ?1 AND rowid NOT IN (SELECT rowid FROM sessions WHERE books = ?1 ORDER BY created_at DESC, rowid DESC LIMIT ?2)", books, MAX_SESSIONS);
+    });
+  }
+
+  remove(books) {
+    for (const table of ["sessions", "debts", "receipts", "searches", "routes", "circles", "outbox", "rules"]) this.run(`DELETE FROM ${table} WHERE books = ?`, books);
+    this.run("DELETE FROM books WHERE id = ?", books);
   }
 
   /** Note that a set of books is in use, so it is kept. Returns false when there is no such set. */
@@ -127,6 +148,13 @@ export class Store {
       randomUUID(), books, partner, type, JSON.stringify(body), now, now);
   }
 
+  /** The next message due for a partner. Each set of books keeps its own order, so one that is stuck holds up no other. */
+  nextMessage(partner, now) {
+    return this.get(`SELECT * FROM outbox AS o WHERE partner = ? AND next_at <= ?
+      AND NOT EXISTS (SELECT 1 FROM outbox AS e WHERE e.partner = o.partner AND e.books = o.books AND e.seq < o.seq)
+      ORDER BY next_at, seq LIMIT 1`, partner, now);
+  }
+
   /** Count one AI call. Returns false once `limit` is reached for the day. */
   countCall(who, limit, now) {
     const day = new Date(now).toISOString().slice(0, 10);
@@ -136,12 +164,12 @@ export class Store {
   /** Remove books nobody has used for a long time, and ones opened but never written in. */
   clean(now) {
     this.tx(() => {
-      const gone = this.all(`SELECT id FROM books WHERE used_at < ? OR (used_at < ?
-        AND NOT EXISTS (SELECT 1 FROM debts WHERE debts.books = books.id))`, now - KEEP, now - 2 * DAY);
-      for (const { id } of gone) {
-        for (const table of ["sessions", "debts", "receipts", "searches", "routes", "circles", "outbox", "rules"]) this.run(`DELETE FROM ${table} WHERE books = ?`, id);
-        this.run("DELETE FROM books WHERE id = ?", id);
-      }
+      for (const { id } of this.all(`SELECT id FROM books WHERE used_at < ? OR (used_at < ? AND ${UNUSED})`, now - KEEP, now - 2 * DAY)) this.remove(id);
+      this.run("DELETE FROM sessions WHERE created_at < ?", now - KEEP);
+      // A search is over in seconds and an offer within two days.
+      this.run("DELETE FROM outbox WHERE type = 'search' AND created_at < ?", now - 10 * 60 * 1000);
+      this.run("DELETE FROM outbox WHERE created_at < ?", now - 30 * DAY); // They have been unreachable for a month.
+      this.run("DELETE FROM routes WHERE created_at < ?", now - 3 * DAY);
       this.run("DELETE FROM seen WHERE at < ?", now - DAY);
       this.run("DELETE FROM ai_calls WHERE day < ?", new Date(now - DAY).toISOString().slice(0, 10));
     });

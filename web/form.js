@@ -1,6 +1,6 @@
 // The forms for adding a debt, or changing a draft of one, and for the approval rule.
 import { call } from "./session.js";
-import { act, changed, field, h, money, openDialog, toast, working } from "./ui.js";
+import { changed, field, h, money, openDialog, toast, working } from "./ui.js";
 
 const pounds = (text) => text.replace(/[£,\s]/g, "");
 
@@ -47,13 +47,19 @@ export function openForm(partners, draft = {}, added = () => {}) {
 
 /** Which cancellations may go ahead without the owner. */
 export function openRule(rule) {
-  const amount = amountField("Go ahead without asking, up to", "up-to");
+  const amount = amountField("Go ahead without asking up to, in pounds", "up-to");
   if (rule) amount.box.value = (rule / 100).toFixed(2);
   const save = h("button", { className: "dl-main" }, "Save rule");
+  const failed = h("p", { className: "dl-error", role: "alert", hidden: true });
   const set = async (button, upTo, said) => {
-    if (!await act(button, "Saving…", "/api/rule", { upTo })) return;
-    dialog.close();
-    toast(said);
+    failed.hidden = true;
+    const finish = working(button, "Saving…");
+    try {
+      await call("/api/rule", { upTo });
+      dialog.close();
+      toast(said);
+      changed();
+    } catch (problem) { failed.textContent = problem.message; failed.hidden = false; } finally { finish(); }
   };
   const dialog = openDialog("Approval rule", "dl-rule-title", h("form", {
     noValidate: true,
@@ -64,8 +70,7 @@ export function openRule(rule) {
       set(save, upTo, `Cancellations up to ${money(upTo)} no longer ask you`);
     },
   },
-  amount.view,
-  h("p", {}, "In pounds, for each cancellation. Larger ones still wait for you."),
+  amount.view, failed,
   h("div", { className: "dl-actions" }, save,
     rule > 0 && h("button", { type: "button", onclick: (e) => set(e.currentTarget, 0, "Every cancellation now asks you") }, "Always ask me"),
     h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"))));

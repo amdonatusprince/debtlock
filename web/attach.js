@@ -17,7 +17,7 @@ export async function readFile(file, llm, model) {
 }
 
 async function readPhoto(file, llm, model) {
-  const picture = await createImageBitmap(file).catch(() => { throw new Error("That photo couldn't be opened. Try a JPEG or PNG."); });
+  const picture = await createImageBitmap(file).catch(() => { throw new Error("That photo couldn’t be opened. Try a JPEG or PNG."); });
   const scale = Math.min(1, WIDEST / Math.max(picture.width, picture.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(picture.width * scale);

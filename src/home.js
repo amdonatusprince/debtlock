@@ -7,7 +7,7 @@ export function createHome({ site, businesses }) {
   const fill = (html) => html.replaceAll("{{site}}", site);
   const files = listFiles(new Map(), join(import.meta.dirname, "..", "home"), "/", fill);
   files.set("/businesses.json", { data: JSON.stringify(businesses), type: "application/json; charset=utf-8" });
-  const headers = { ...HEADERS, "Content-Security-Policy": policy({ connect: businesses.map((b) => b.site) }) };
+  const headers = { ...HEADERS, "Content-Security-Policy": policy({ connect: businesses.map((b) => b.site) }), ...(site.startsWith("https:") ? { "Strict-Transport-Security": "max-age=31536000" } : {}) };
   const server = createServer((request, response) => {
     const read = request.method === "GET" || request.method === "HEAD";
     const file = read ? files.get(request.url.split("?")[0]) : null;

@@ -1,5 +1,5 @@
 // Signed messages between trading partners.
-import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 
 const LIFE = 5 * 60 * 1000;
 const SKEW = 60 * 1000;
@@ -8,6 +8,12 @@ const ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 export const isId = (value) => typeof value === "string" && ID.test(value);
 export const isAmount = (value) => Number.isSafeInteger(value) && value > 0 && value <= 100_000_000;
+
+/**
+ * The name partners know a set of books by. The owner's key opens the books. Partners only ever
+ * get this name, and can't work the key out from it.
+ */
+export const booksOf = (key) => createHash("sha256").update(`debtlock books ${key}`).digest("base64url");
 
 export function seal(privateKey, { id, books, from, to, type, body }, now) {
   const payload = JSON.stringify({ v: 1, id, books, from, to, type, body, sentAt: now, expiresAt: now + LIFE });

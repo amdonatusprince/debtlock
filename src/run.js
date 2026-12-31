@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBusiness } from "./server.js";
 
+process.umask(0o077); // Files made here are for this account only.
 const folder = process.argv[2];
 if (!folder) {
   console.error("Usage: node src/run.js <folder>");

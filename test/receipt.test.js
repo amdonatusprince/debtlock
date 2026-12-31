@@ -28,7 +28,7 @@ test("every owner gets a receipt signed by both neighbours", async () => {
   for (const [id, receipt] of Object.entries(receipts)) {
     assert.equal(receipt.complete, true);
     assert.ok(receipt.sides.every((s) => s.signedAt));
-    assert.ok(!JSON.stringify(receipt).includes(p.bakery.books), "a receipt can be shared without opening the books");
+    for (const secret of [p.bakery.key, p.bakery.books]) assert.ok(!JSON.stringify(receipt).includes(secret), "a receipt can be shared without opening the books");
     for (const slip of receipt.file.slips) {
       const facts = JSON.parse(slip.payload);
       assert.notEqual(facts.by, id, "signed by the other side, not by its owner");
@@ -59,7 +59,7 @@ test("a slip counts only if it says exactly what was agreed", () => {
 });
 
 test("only Debtlock's own page can watch, and it can only look", async () => {
-  const watch = (origin, body = { books: p.bakery.books }, method = "POST") => fetch(`${p.bakery.site}/api/watch`, { method, headers: { Origin: origin, "Content-Type": "application/json" }, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) });
+  const watch = (origin, body = { books: p.bakery.key }, method = "POST") => fetch(`${p.bakery.site}/api/watch`, { method, headers: { Origin: origin, "Content-Type": "application/json" }, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) });
   const reply = await watch(HOME);
   assert.equal(reply.headers.get("access-control-allow-origin"), HOME);
   const seen = await reply.json();

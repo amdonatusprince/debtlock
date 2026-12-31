@@ -68,7 +68,7 @@ test("one visitor can't read or change another's books", async () => {
   const site = p.bakery.site;
   const stranger = await t.owner("bakery");
   const post = (path, headers, body = "{}") => fetch(site + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: site, ...headers }, body }).then((r) => r.status);
-  assert.deepEqual(await (await fetch(`${site}/api/state`)).json(), { books: null });
+  assert.deepEqual(await (await fetch(`${site}/api/state`)).json(), { open: false });
   assert.equal(await post("/api/search", {}), 401);
   assert.equal(await post("/api/search", { Cookie: "debtlock_bakery=aaaaaaaaaaaaaaaaaaaaaaaa" }), 401);
   const { circle, toConfirm } = await p.bakery.state();

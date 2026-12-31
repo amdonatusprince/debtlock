@@ -39,9 +39,9 @@ export function circle({ owed, owe, amount, money, caption, state }) {
     draw("path", { d: "M216 60C246 70 266 92 275 116", class: "dl-debt" }), arrow(278, 126, 72, 14, "dl-tip"),
     draw("path", { d: "M276 228C250 296 90 296 66 236", class: "dl-rest" }), arrow(62, 226, -112, 10, "dl-rest-tip"),
     draw("circle", { cx: 170, cy: 48, r: 38, class: "dl-you" }), label(170, 48, ["You"], 18, "dl-you-name"),
-    draw("circle", { cx: 50, cy: 176, r: 48, class: "dl-node" }), label(50, 176, wrap(owed.name), 13, "dl-name"),
-    draw("circle", { cx: 290, cy: 176, r: 48, class: "dl-node" }), label(290, 176, wrap(owe.name), 13, "dl-name"),
-    label(170, 162, [money(amount)], 44, "dl-amount"), label(170, 200, wrap(caption), 14, "dl-caption"));
+    draw("circle", { cx: 50, cy: 176, r: 48, class: "dl-node" }), label(50, 176, wrap(owed.name), 14.5, "dl-name"),
+    draw("circle", { cx: 290, cy: 176, r: 48, class: "dl-node" }), label(290, 176, wrap(owe.name), 14.5, "dl-name"),
+    label(170, 162, [money(amount)], 44, "dl-amount"), label(170, 200, wrap(caption), 15, "dl-caption"));
   const holder = document.createElement("div");
   holder.className = `dl-circle dl-${state}`;
   holder.append(wide, small);

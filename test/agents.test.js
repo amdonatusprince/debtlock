@@ -83,7 +83,7 @@ test("the AI gateway stops at its daily limit and never repeats the provider's e
   const stopped = await ask(p.haulier, hello);
   assert.equal(stopped.status, 429);
   assert.match(stopped.headers.get("content-type"), /^text\/plain/);
-  assert.match(await stopped.text(), /today's limit/);
+  assert.match(await stopped.text(), /today’s limit/);
   assert.equal((await ask(p.caterer, hello)).status, 200, "one owner's limit doesn't stop another");
   assert.ok(!t.errors().includes(KEY));
 });

@@ -26,7 +26,7 @@ const nameNow = () => {
 export async function finishSignIn() {
   const result = await OtariConnect.finish();
   if (!result) return;
-  toast(result.status === "connected" ? "Your Otari account is connected" : result.status === "cancelled" ? "The Otari sign-in wasn't finished" : "The Otari sign-in didn't work. Try again.");
+  toast(result.status === "connected" ? "Your Otari account is connected" : result.status === "cancelled" ? "The Otari sign-in wasn’t finished" : "The Otari sign-in didn’t work. Try again.");
 }
 
 function save(key) {
@@ -41,12 +41,12 @@ function save(key) {
 
 export function openSettings(changed) {
   const connected = Boolean(account().byokKey);
-  const report = (text, style) => { if (style === "warn") toast("Otari couldn't be opened. Try again."); };
+  const report = (text, style) => { if (style === "warn") toast("Otari couldn’t be opened. Try again."); };
   const key = field("API key", h("input", { name: "key", type: "password", autocomplete: "off", spellcheck: false, "data-agent-check": "key" }),
     (text) => (providerOf(text.trim()) ? "" : "Paste a key from Otari, Google Gemini, OpenRouter or OpenAI."));
   const done = (text) => { dialog.close(); toast(text); changed(); };
   const dialog = openDialog("AI settings", "dl-ai-title",
-    h("p", {}, connected ? `The assistant uses ${nameNow()}.` : "The assistant uses this site's Google Gemini account."),
+    h("p", {}, connected ? `The assistant uses ${nameNow()}.` : "The assistant uses this site’s Google Gemini account."),
     connected && h("button", {
       onclick: () => {
         const saved = getSelectedByokProfile();

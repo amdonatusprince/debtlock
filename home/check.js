@@ -23,7 +23,10 @@ async function check(text, businesses) {
   for (const { payload, signature } of slips) {
     let slip = null, by = null;
     try { slip = JSON.parse(payload); by = businesses.find((b) => b.id === slip.by); } catch { /* Not signed by anyone. */ }
-    if (!by || slip.kind !== "debtlock-slip/1") throw new Wrong("This receipt has been changed. Don’t rely on it.");
+    // Only the two businesses in a debt can sign for it.
+    const party = by && slip.kind === "debtlock-slip/1" && [slip.debtor, slip.creditor].includes(by.id) && slip.debtor !== slip.creditor;
+    const whole = (n, least) => Number.isSafeInteger(n) && n >= least;
+    if (!party || !whole(slip.amount, 1) || !whole(slip.left, 0) || !whole(slip.at, 1) || typeof slip.circle !== "string") throw new Wrong("This receipt has been changed. Don’t rely on it.");
     let key;
     try { key = await keyOf(by); } catch (error) {
       throw new Wrong(error?.name === "NotSupportedError" ? "This browser can’t check signatures. Try a newer one." : `${by.name}’s website can’t be reached, so its signature can’t be checked. Try again.`);
@@ -33,7 +36,12 @@ async function check(text, businesses) {
     if (!good) throw new Wrong("This receipt has been changed. Don’t rely on it.");
     said.push({ ...slip, name: by.name });
   }
-  if (new Set(said.map((s) => `${s.circle} ${s.amount}`)).size > 1) throw new Wrong("The two halves of this receipt come from different circles.");
+  // Both halves must be about one owner: what they owe, and what they are owed.
+  const [first, second] = said;
+  const owner = (s) => (s.by === s.debtor ? s.creditor : s.debtor);
+  if (second && (first.circle !== second.circle || first.amount !== second.amount || first.by === second.by || owner(first) !== owner(second) || (first.by === first.debtor) === (second.by === second.debtor))) {
+    throw new Wrong("The two halves of this receipt don’t belong together. Don’t rely on it.");
+  }
   return said;
 }
 
@@ -47,7 +55,7 @@ input.addEventListener("change", async () => {
     const businesses = await fetch("/businesses.json").then((r) => r.json());
     const name = (id) => businesses.find((b) => b.id === id)?.name ?? "Another business";
     const said = await check(await file.text(), businesses);
-    result.replaceChildren(line("h3", "This receipt is genuine"),
+    result.replaceChildren(line("h3", said.length === 2 ? "This receipt is genuine" : "Genuine, but only one side has signed"),
       ...said.map((s) => line("p", `${s.name} signed on ${time(s.at)}: what ${name(s.debtor)} owes ${name(s.creditor)} fell by ${money(s.amount)}, to ${money(s.left)}.`)),
       line("p", `Reference ${said[0].circle.slice(0, 8)}`));
   } catch (error) {

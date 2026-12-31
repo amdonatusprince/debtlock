@@ -1,13 +1,14 @@
 // The owner's accounts page. All text goes in as text, never as HTML.
 import { arrive, call, carry, notice } from "./session.js";
 import { circle as drawCircle } from "./circle.js";
-import { act, h, money, toast } from "./ui.js";
+import { act, chooseBooks, h, money, pressed, toast } from "./ui.js";
 import { openForm, openRule } from "./form.js";
 import { startTalk } from "./talk.js";
 
 const page = document.querySelector("#debtlock");
-const top = h("div", { id: "dl-top", "aria-live": "polite" });
-const app = h("div", { id: "dl-books", "aria-live": "polite" });
+const top = h("div", { id: "dl-top", tabIndex: -1 });
+const app = h("div", { id: "dl-books" });
+const news = h("p", { className: "dl-sr", role: "status" });
 let rows = 5;
 let shown = "";
 let state = null;
@@ -16,6 +17,10 @@ const site = (partner, text = partner.name) => (partner.site ? h("a", { href: pa
 
 const receiptOf = (circle) => `/receipt?circle=${encodeURIComponent(circle)}`;
 const isEmpty = () => ![state.owe.entries, state.owed.entries, state.toConfirm, state.waiting, state.refused].some((list) => list.length);
+const hasLedger = () => state.owe.entries.length + state.owed.entries.length > 0;
+/** A debt to confirm is the first thing to do, unless there is an offer to answer. */
+const asksFirst = () => state.toConfirm.length > 0 && state.circle?.phase !== "offer";
+const more = () => h("button", { onclick: () => { rows += 20; refresh(); } }, "Show more");
 const add = (className = "") => h("button", { className, onclick: () => openForm(state.partners) }, "Add a debt");
 
 // ---- The one thing to do next ----
@@ -29,7 +34,8 @@ function change(c) {
 
 function next() {
   const { circle: c, searching } = state;
-  const find = (label, className = "dl-main") => h("button", { className, onclick: (e) => act(e.currentTarget, "Looking…", "/api/search") }, label);
+  const main = asksFirst() ? "" : "dl-main";
+  const find = (label, className = main) => h("button", { className, onclick: (e) => act(e.currentTarget, "Looking…", "/api/search") }, label);
   const panel = (...children) => h("section", { className: "dl-next" }, ...children);
   const picture = (caption, look) => drawCircle({ ...c, money, caption, state: look });
 
@@ -49,7 +55,7 @@ function next() {
   }
   if (c?.phase === "done") return panel(picture("cancelled", "closed"), change(c), c.byRule && h("p", {}, "Approved by your rule."),
     h("div", { className: "dl-actions" },
-      h("a", { className: "dl-button dl-main", href: receiptOf(c.id) }, "See receipt"),
+      h("a", { className: `dl-button ${main}`, href: receiptOf(c.id) }, "See receipt"),
       state.owe.total > 0 && find("Find another way out", "")));
   if (c?.phase === "ended") {
     const why = { "you declined": "You declined the offer", declined: "Another owner declined" }[c.ending] ?? "The offer ran out of time";
@@ -61,7 +67,7 @@ function next() {
 
 // ---- The ledger ----
 
-function side(title, { total, entries, more }) {
+function side(title, { total, entries, more: hidden }) {
   return h("section", { className: "dl-side" },
     h("h2", {}, title),
     h("p", { className: "dl-total" }, money(total)),
@@ -69,7 +75,7 @@ function side(title, { total, entries, more }) {
       h("div", {}, site(entry), h("span", {}, entry.reason ?? h("a", { href: receiptOf(entry.circle) }, "Cancelled in a circle")),
         entry.asked && h("span", {}, `${money(entry.asked - entry.amount)} taken off${entry.answer ? `: ${entry.answer}` : ""}`)),
       h("b", {}, money(entry.amount))))),
-    more && h("button", { onclick: () => { rows += 20; refresh(); } }, "Show more"));
+    hidden && more());
 }
 
 const sentence = (d) => (d.direction === "owe"
@@ -78,23 +84,23 @@ const sentence = (d) => (d.direction === "owe"
 
 function questions() {
   if (!state.toConfirm.length) return null;
-  return h("section", {}, h("h2", {}, "Is this right?"), h("ul", { className: "dl-ask" }, state.toConfirm.map((d) => h("li", {},
+  return h("section", {}, h("h2", {}, "Is this right?"), h("ul", { className: "dl-ask" }, state.toConfirm.map((d, i) => h("li", {},
     h("p", {}, sentence(d)),
     h("div", { className: "dl-actions" },
-      h("button", { onclick: (e) => act(e.currentTarget, "Confirming…", `/api/debts/${d.id}/confirm`) }, "Confirm debt"),
-      h("button", { onclick: (e) => act(e.currentTarget, "Sending…", `/api/debts/${d.id}/refuse`) }, "Not right"))))));
+      h("button", { className: asksFirst() && i === 0 ? "dl-main" : "", "aria-label": `Confirm debt: ${d.name}, ${money(d.amount)}`, onclick: (e) => act(e.currentTarget, "Confirming…", `/api/debts/${d.id}/confirm`) }, "Confirm debt"),
+      h("button", { "aria-label": `Not right: ${d.name}, ${money(d.amount)}`, onclick: (e) => act(e.currentTarget, "Sending…", `/api/debts/${d.id}/refuse`) }, "Not right"))))), state.hidden.toConfirm && more());
 }
 
 function unconfirmed() {
   if (!state.waiting.length) return null;
-  return h("section", {}, h("h2", {}, "Waiting for the other business to confirm"), h("ul", { className: "dl-ask" }, state.waiting.map((d) => h("li", {}, h("p", {}, sentence(d))))));
+  return h("section", {}, h("h2", {}, "Waiting for the other business to confirm"), h("ul", { className: "dl-ask" }, state.waiting.map((d) => h("li", {}, h("p", {}, sentence(d))))), state.hidden.waiting && more());
 }
 
 function turnedDown() {
   if (!state.refused.length) return null;
-  return h("section", {}, h("h2", {}, "They say this isn't right"), h("ul", { className: "dl-ask" }, state.refused.map((d) => h("li", {},
+  return h("section", {}, h("h2", {}, "They say this isn’t right"), h("ul", { className: "dl-ask" }, state.refused.map((d) => h("li", {},
     h("p", {}, sentence(d), d.answer && h("span", { className: "dl-why" }, d.answer)),
-    h("button", { onclick: (e) => act(e.currentTarget, "Removing…", `/api/debts/${d.id}/drop`) }, "Remove")))));
+    h("button", { onclick: (e) => act(e.currentTarget, "Removing…", `/api/debts/${d.id}/drop`) }, "Remove")))), state.hidden.refused && more());
 }
 
 function approvals() {
@@ -105,22 +111,27 @@ function approvals() {
 }
 
 function render() {
-  const focused = document.activeElement?.closest("#dl-top button, #dl-books button")?.textContent;
-  const empty = isEmpty();
-  const first = next();
-  top.replaceChildren(...(first ? [first] : []));
-  top.hidden = !first;
+  const named = (button) => button.getAttribute("aria-label") ?? button.textContent;
+  const buttons = () => [...page.querySelectorAll("#dl-top button, #dl-books button")];
+  const focused = buttons().find((button) => button === document.activeElement);
+  const acted = pressed();
+  top.replaceChildren(...(asksFirst() ? [questions(), next()] : [next(), questions()]).concat(turnedDown()).filter(Boolean));
+  top.hidden = !top.children.length;
   app.replaceChildren(...[
-    questions(), turnedDown(),
-    !empty && h("div", { className: "dl-sides" }, side("You are owed", state.owed), side("You owe", state.owe)),
+    hasLedger() && h("div", { className: "dl-sides" }, side("You are owed", state.owed), side("You owe", state.owe)),
     unconfirmed(),
-    !empty && approvals(),
-    h("div", { className: "dl-foot" }, !empty && add(), h("p", {}, "Accounts by ", site({ name: "Debtlock", site: state.home }))),
+    !isEmpty() && h("div", {}, add()),
+    (hasLedger() || state.rule > 0) && approvals(),
+    h("div", { className: "dl-foot" }, h("p", {}, "Accounts by ", site({ name: "Debtlock", site: state.home }))),
   ].filter(Boolean));
+  // Read out only the news at the top, not the whole page again.
+  const latest = [...top.querySelectorAll("h2, svg")].map((node) => node.getAttribute("aria-label") ?? node.textContent)[0] ?? "";
+  if (news.textContent !== latest) news.textContent = latest;
   page.setAttribute("aria-busy", "false");
   carry(state);
   notice(state);
-  if (focused) [...page.querySelectorAll("#dl-top button, #dl-books button")].find((b) => b.textContent === focused)?.focus();
+  if (focused) (buttons().find((button) => named(button) === named(focused)) ?? top).focus();
+  else if (acted && document.activeElement === document.body) top.focus();
 }
 
 function show(latest) {
@@ -134,13 +145,13 @@ function show(latest) {
 const refresh = async () => show(await call(`/api/state?rows=${rows}`));
 
 async function begin() {
-  let open = await arrive(rows);
+  let open = await arrive(rows, chooseBooks);
   if (!open) {
     await call("/api/books", {});
     open = await call(`/api/state?rows=${rows}`);
   }
   const talk = h("section", { id: "dl-talk", "aria-label": "Assistant" });
-  page.replaceChildren(top, talk, app);
+  page.replaceChildren(news, top, talk, app);
   show(open);
   startTalk(talk, () => state);
   document.addEventListener("debtlock:changed", () => refresh().catch((error) => toast(error.message)));

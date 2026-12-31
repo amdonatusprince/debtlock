@@ -16,16 +16,24 @@ export const money = (pence) => new Intl.NumberFormat("en-GB", {
   style: "currency", currency: "GBP", minimumFractionDigits: pence % 100 ? 2 : 0,
 }).format(pence / 100).replace("-", "\u2212");
 
-const toasts = h("div", { id: "dl-toasts", role: "status" });
+const toasts = h("div", { id: "dl-toasts", role: "status", popover: "manual" });
 document.body.append(toasts);
 export function toast(text) {
+  // Shown again each time, so a message is never behind an open dialog.
+  if (toasts.matches(":popover-open")) toasts.hidePopover();
+  toasts.showPopover();
   const note = h("p", {}, text);
   toasts.append(note);
-  setTimeout(() => note.remove(), 6000);
+  setTimeout(() => { note.remove(); if (!toasts.children.length) toasts.hidePopover(); }, 6000);
 }
+
+let lastPress = 0;
+/** Whether the owner has just pressed a button, which may since have gone from the page. */
+export const pressed = () => Date.now() - lastPress < 3000;
 
 /** Say what a pressed button is doing, without changing its width. */
 export function working(button, text) {
+  lastPress = Date.now();
   const label = button.textContent;
   button.style.width = `${button.offsetWidth}px`;
   button.disabled = true;
@@ -65,6 +73,20 @@ export function field(label, box, problem) {
   box.addEventListener("blur", () => { if (box.value) check(); });
   box.addEventListener("input", () => { if (!error.hidden) check(); });
   return { box, check, view: h("label", {}, label, box, error) };
+}
+
+/** Ask before a link replaces the books open here. */
+export function chooseBooks() {
+  const page = document.querySelector("#debtlock");
+  return new Promise((resolve) => {
+    page.setAttribute("aria-busy", "false");
+    page.replaceChildren(h("section", { className: "dl-next" },
+      h("h2", {}, "Open different accounts?"),
+      h("p", {}, "This link opens another set of accounts in place of yours. Only open them if you know who sent it."),
+      h("div", { className: "dl-actions" },
+        h("button", { className: "dl-main", onclick: () => resolve(false) }, "Keep my accounts"),
+        h("button", { onclick: () => resolve(true) }, "Open the others"))));
+  });
 }
 
 export function openDialog(title, id, ...children) {

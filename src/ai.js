@@ -14,7 +14,7 @@ export class AiError extends Error { constructor(status, message) { super(messag
 
 /** Rebuild the request from the parts we allow, so nothing else in it reaches the provider. */
 function rebuild(body) {
-  const bad = () => new AiError(400, "The assistant sent a request this site doesn't accept.");
+  const bad = () => new AiError(400, "The assistant sent a request this site doesn’t accept.");
   if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 100) throw bad();
   let text = 0, pictures = 0;
   const messages = body.messages.map((m) => {
@@ -47,10 +47,10 @@ function rebuild(body) {
 
 export function createAi({ key, url = DEFAULT_URL, perOwner = 150, perAddress = 300, perDay = 500 }, store, log) {
   return async function chat(body, { books, caller }, response, headers, now) {
-    if (!key) throw new AiError(503, "The assistant isn't switched on here. Connect your own AI account in AI settings.");
+    if (!key) throw new AiError(503, "The assistant isn’t switched on here. Connect your own AI account in AI settings.");
     const request = rebuild(body);
     if (!store.countCall(`books:${books}`, perOwner, now) || !store.countCall(`from:${caller}`, perAddress, now) || !store.countCall("all", perDay, now)) {
-      throw new AiError(429, "The assistant has reached today's limit. It starts again tomorrow, or connect your own AI account in AI settings.");
+      throw new AiError(429, "The assistant has reached today’s limit. It starts again tomorrow, or connect your own AI account in AI settings.");
     }
     const stop = new AbortController();
     response.once("close", () => stop.abort());
@@ -61,12 +61,12 @@ export function createAi({ key, url = DEFAULT_URL, perOwner = 150, perAddress = 
         body: JSON.stringify(request), redirect: "error", signal: AbortSignal.any([stop.signal, AbortSignal.timeout(90_000)]),
       });
     } catch {
-      throw new AiError(502, "The assistant couldn't be reached. Try again.");
+      throw new AiError(502, "The assistant couldn’t be reached. Try again.");
     }
     if (!reply.ok) {
       // The provider's own words may describe our account, so they go to our log only.
       log(`AI answered ${reply.status}: ${(await reply.text().catch(() => "")).replaceAll(key, "[key]").slice(0, 300)}`);
-      throw new AiError(reply.status === 429 ? 429 : 502, reply.status === 429 ? "The assistant is busy. Try again in a minute." : "The assistant couldn't answer. Try again.");
+      throw new AiError(reply.status === 429 ? 429 : 502, reply.status === 429 ? "The assistant is busy. Try again in a minute." : "The assistant couldn’t answer. Try again.");
     }
     response.writeHead(200, { ...headers, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" });
     await pipeline(Readable.fromWeb(reply.body), response).catch(() => response.destroy());

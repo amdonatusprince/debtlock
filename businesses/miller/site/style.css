@@ -67,7 +67,8 @@ footer { margin-top: -1px; padding: 24px var(--gutter) 40px; color: #bcd3cf; bac
 .office footer { color: var(--text-muted); background: none; }
 .accounts { max-width: 1280px; margin: 0 auto; padding: 40px var(--gutter) 48px; }
 .accounts h1 { font-size: clamp(2.625rem, 6vw, 5rem); line-height: 1; margin-bottom: 32px; }
-#debtlock { --dl-side: 0; --dl-brand: var(--accent); --dl-brand-over: var(--accent-over); --dl-paper: var(--surface); --dl-wash: var(--wash); --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: 0; gap: 64px; }
+:root { --dl-side: 0; --dl-brand: var(--accent); --dl-brand-over: var(--accent-over); --dl-paper: var(--surface); --dl-wash: var(--wash); --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: 0; }
+#debtlock { gap: 64px; }
 #debtlock h2 { font-size: 1.75rem; line-height: 1.2; }
 #debtlock .dl-total { font-weight: 800; letter-spacing: -.02em; }
 .dl-next { background: var(--surface); padding: 40px 28px; }
@@ -101,4 +102,5 @@ footer { margin-top: -1px; padding: 24px var(--gutter) 40px; color: #bcd3cf; bac
   #debtlock .dl-rows { margin-top: 16px; }
   .dl-next { padding: 28px 16px; }
 }
+@media (max-width: 480px) { header nav { flex-wrap: nowrap; justify-content: space-between; width: 100%; gap: 0 6px; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } html { scroll-behavior: auto; } .button { transition: none; } .button:active { transform: none; } }

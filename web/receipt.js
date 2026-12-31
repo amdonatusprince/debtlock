@@ -1,6 +1,6 @@
 // One owner's receipt: what was cancelled, what is left, and who signed for it.
 import { arrive, call, carry } from "./session.js";
-import { h, money } from "./ui.js";
+import { chooseBooks, h, money } from "./ui.js";
 
 const page = document.querySelector("#debtlock");
 const time = (at) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" }).format(at);
@@ -22,7 +22,7 @@ function show(receipt, home) {
       h("p", {}, receipt.complete ? "No money moved. You are exactly as well off as before." : "One side is still being cancelled. This page updates when it is done.")),
     h("ul", { className: "dl-change" }, line(owe, `You owe ${owe?.name}`), line(owed, `${owed?.name} owes you`)),
     h("dl", {},
-      ...receipt.sides.map((side) => h("div", {}, h("dt", {}, side.signedAt === null ? `${side.name}'s signature can't be checked` : `Signed by ${side.name}`), side.signedAt !== null && h("dd", {}, time(side.signedAt)))),
+      ...receipt.sides.map((side) => h("div", {}, h("dt", {}, side.signedAt === null ? `${side.name}’s signature can’t be checked` : `Signed by ${side.name}`), side.signedAt !== null && h("dd", {}, time(side.signedAt)))),
       h("div", {}, h("dt", {}, "Reference"), h("dd", {}, `${receipt.reference}. It is the same on every receipt from this circle.`))),
     h("div", { className: "dl-actions" },
       h("button", { className: "dl-main", onclick: () => save(receipt) }, "Download receipt"),
@@ -32,7 +32,7 @@ function show(receipt, home) {
 }
 
 async function begin() {
-  const state = await arrive();
+  const state = await arrive(5, chooseBooks);
   const circle = new URLSearchParams(location.search).get("circle") ?? "";
   const load = async () => {
     const receipt = await call(`/api/receipt?circle=${encodeURIComponent(circle)}`);

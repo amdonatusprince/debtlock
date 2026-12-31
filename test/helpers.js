@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { booksOf } from "../src/messages.js";
 import { setup, readBusinesses } from "../src/setup.js";
 
 const RUN = join(import.meta.dirname, "..", "src", "run.js");
@@ -38,9 +39,9 @@ export async function town(firstPort, timing) {
   const kill = (id) => new Promise((resolve) => { running[id].once("exit", resolve); running[id].kill("SIGKILL"); });
   await Promise.all(order.map(start));
 
-  const owner = async (id, books) => {
+  const owner = async (id, key0) => {
     const { site } = address(id);
-    const opened = await fetch(`${site}/api/books`, { method: "POST", headers: { "Content-Type": "application/json", Origin: site }, body: JSON.stringify(books ? { books } : {}) });
+    const opened = await fetch(`${site}/api/books`, { method: "POST", headers: { "Content-Type": "application/json", Origin: site }, body: JSON.stringify(key0 ? { books: key0 } : {}) });
     const cookie = opened.headers.get("set-cookie").split(";")[0];
     const post = async (path, body = {}) => {
       const reply = await fetch(site + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: site, Cookie: cookie }, body: JSON.stringify(body) });
@@ -50,12 +51,14 @@ export async function town(firstPort, timing) {
     const reach = (name) => until(async () => { const s = await state(); return s.circle?.phase === name && s; }, `${id} to reach ${name}`);
     const totals = async () => { const s = await state(); return [s.owe.total / 100, s.owed.total / 100]; };
     const approve = async () => { const s = await reach("offer"); return post(`/api/offers/${s.circle.id}/approve`, { amount: s.circle.amount }); };
-    return { id, books: (await opened.json()).books, site, cookie, post, state, reach, totals, approve };
+    // key: what the owner holds. books: the name partners know them by.
+    const key = (await opened.json()).books;
+    return { id, key, books: booksOf(key), site, cookie, post, state, reach, totals, approve };
   };
   /** Four owners with the same books. Each debt is entered by one side and confirmed by the other. */
   const owners = async ({ empty = false } = {}) => {
     const bakery = await owner("bakery");
-    const [miller, haulier, caterer] = await Promise.all(["miller", "haulier", "caterer"].map((id) => owner(id, bakery.books)));
+    const [miller, haulier, caterer] = await Promise.all(["miller", "haulier", "caterer"].map((id) => owner(id, bakery.key)));
     const people = { bakery, miller, haulier, caterer };
     if (empty) return people;
     await Promise.all(DEBTS.map(async ([debtor, creditor, amount, reason]) => {

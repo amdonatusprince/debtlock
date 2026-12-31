@@ -72,7 +72,8 @@ footer { margin-top: -1px; padding: 28px var(--gutter) 36px; color: #c5cedb; bac
 .office footer { color: var(--text-muted); background: none; }
 .accounts { max-width: 1440px; margin: 0 auto; padding: 24px var(--gutter) 24px; }
 .accounts h1 { font-size: clamp(3.5rem, 9vw, 7.5rem); line-height: .88; margin-bottom: 28px; }
-#debtlock { --dl-side: 0; --dl-brand: var(--text); --dl-brand-over: #2a3645; --dl-on-brand: var(--accent); --dl-paper: #fff; --dl-wash: #cfd6e2; --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: var(--round); --dl-number: var(--display); gap: 24px; }
+:root { --dl-side: 0; --dl-brand: var(--text); --dl-brand-over: #2a3645; --dl-on-brand: var(--accent); --dl-paper: #fff; --dl-wash: #cfd6e2; --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: var(--round); --dl-number: var(--display); }
+#debtlock { gap: 40px; }
 #debtlock h2 { font-size: 2.25rem; line-height: 1; }
 .dl-next, .dl-side { padding: 32px; background: #fff; border-radius: 20px; }
 .dl-sides { gap: 24px; }

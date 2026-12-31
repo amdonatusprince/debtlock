@@ -12,6 +12,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { isAmount, isId } from "./messages.js";
 
 export const MAX_FIRMS = 6;
+const SKEW = 60 * 1000; // How far apart two businesses' clocks may be.
+const MAX_ROUTES = 300; // Searches one partner may pass through a set of books in an hour.
 const BETTER_OFFER_MS = 1000; // A larger circle can still arrive just after the first.
 const tag = () => randomBytes(18).toString("base64url");
 const hash = (secret) => createHash("sha256").update(secret).digest("base64url");
@@ -34,7 +36,7 @@ export class Circles {
   search(books, now) {
     const s = this.store;
     return s.tx(() => {
-      if (s.get("SELECT 1 FROM circles WHERE books = ? AND ending IS NULL AND (owe IN ('expected','held','claimed') OR owed = 'promised')", books)) {
+      if (s.get("SELECT 1 FROM circles WHERE books = ? AND ending IS NULL AND (owe IN ('expected','held') OR owed = 'promised' OR (owe = 'claimed' AND owe_deadline > ?))", books, now)) {
         throw new Refused("Finish the offer you already have first.");
       }
       s.run("DELETE FROM circles WHERE books = ? AND role = 'starter' AND owed = 'none' AND ending IS NULL", books);
@@ -116,7 +118,7 @@ export class Circles {
     if (type === "promise") return this.onPromise(books, from, body, envelope, now);
     if (type === "release") return this.onRelease(books, from, body, envelope, now);
     if (type === "receipt") return this.onReceipt(books, from, body, envelope, now);
-    if (type === "late") return this.onLate(books, from, body);
+    if (type === "late") return this.onLate(books, from, body, now);
     if (type === "decline") return this.onDecline(books, from, body, now);
   }
 
@@ -132,6 +134,7 @@ export class Circles {
     // Passing on only a larger amount than before stops a search going round for ever.
     const best = s.get("SELECT max(max) AS best FROM routes WHERE books = ? AND search = ?", books, search).best;
     if (firms >= MAX_FIRMS || (best ?? 0) >= limit) return;
+    if (s.get("SELECT count(*) AS n FROM routes WHERE books = ? AND debtor = ? AND created_at > ?", books, from, now - 60 * 60 * 1000).n >= MAX_ROUTES) return;
     for (const creditor of this.partners) {
       const next = Math.min(limit, s.available(books, "owe", creditor));
       if (next <= 0) continue;
@@ -158,7 +161,9 @@ export class Circles {
 
   onPromise(books, from, { tag: outTag, amount, lock, deadline }, envelope, now) {
     const s = this.store;
-    if (!isAmount(amount) || !isId(lock) || !Number.isSafeInteger(deadline)) return;
+    // Nobody may ask us to hold a debt for longer than the longest circle needs.
+    const longest = now + this.approveMs + MAX_FIRMS * this.graceMs + SKEW;
+    if (!isAmount(amount) || !isId(lock) || !Number.isSafeInteger(deadline) || deadline > longest) return;
     const c = s.get("SELECT * FROM circles WHERE books = ? AND out_tag = ? AND creditor = ?", books, outTag, from);
     if (c?.role === "starter") {
       // Every promise is in place. Reveal the secret only if there is still time to use it.
@@ -207,8 +212,9 @@ export class Circles {
     this.record(c, "owe", from, envelope, slip, now);
   }
 
-  onLate(books, from, { tag: outTag }) {
-    this.store.run("UPDATE circles SET owe = 'void', ending = 'ran out of time' WHERE books = ? AND out_tag = ? AND creditor = ? AND owe = 'claimed'", books, outTag, from);
+  /** Only true once the time they signed for has passed. Said any earlier, their promise still stands. */
+  onLate(books, from, { tag: outTag }, now) {
+    this.store.run("UPDATE circles SET owe = 'void', ending = 'ran out of time' WHERE books = ? AND out_tag = ? AND creditor = ? AND owe = 'claimed' AND owe_deadline <= ?", books, outTag, from, now + SKEW);
   }
 
   /** The debtor gives up our promise, so we can safely give up our own creditor's. */

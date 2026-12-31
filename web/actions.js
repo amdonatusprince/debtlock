@@ -53,7 +53,7 @@ export async function registerActions(actions) {
 
   actions.register({
     name: "read_books",
-    description: "Read this business's own accounts: totals, what is owed to and by each business (largest first), single debts, debts waiting for an answer, and any offer to cancel. Call it in every turn that needs it, because the books change.",
+    description: "Read this business’s own accounts: totals, what is owed to and by each business (largest first), single debts, debts waiting for an answer, and any offer to cancel. Call it in every turn that needs it, because the books change.",
     effect: "read", inputSchema: none,
     async execute() {
       const s = await books();
@@ -76,16 +76,16 @@ export async function registerActions(actions) {
 
   actions.register({
     name: "how_it_works",
-    description: "Read how Debtlock cancels debts, why it is safe, who sees what, and what the assistant can and can't do. Call it for any question about those.",
+    description: "Read how Debtlock cancels debts, why it is safe, who sees what, and what the assistant can and can’t do. Call it for any question about those.",
     effect: "read", inputSchema: none,
     execute: () => ({
       circle: "Sometimes businesses owe each other in a circle: A owes B, B owes C, C owes A. The smallest debt in the circle can come off every debt in it. Everyone ends up exactly as well off as before, and no money moves.",
       finding: "When an owner presses Find a way out, their site asks the businesses they owe, which ask the businesses they owe, up to six businesses. It finds a circle only if one exists.",
       approval: "Nothing changes unless every owner in the circle approves. An owner can save a rule that approves cancellations up to an amount they choose. Fixed code applies it, never the AI. Without a rule, every one waits for the owner. If anyone declines or time runs out, no debt changes. All the debts drop, or none do.",
-      receipt: "Afterwards each owner has a receipt signed by the businesses on the other side. Anyone can check a downloaded one on Debtlock's own page.",
+      receipt: "Afterwards each owner has a receipt signed by the businesses on the other side. Anyone can check a downloaded one on Debtlock’s own page.",
       confirmation: "A debt counts only after both businesses confirm it, so nobody can invent one.",
       privacy: "A direct partner sees only the debts you share, that a search passed through, and the most it could clear. Others in the circle see only the amount being cancelled. Nobody sees all the books.",
-      assistant: "The assistant can read your books, draft debts, replies and an approval rule, and ask to start a search. It can't confirm, approve, decline or change a debt. Those buttons are yours.",
+      assistant: "The assistant can read your books, draft debts, replies and an approval rule, and ask to start a search. It can’t confirm, approve, decline or change a debt. Those buttons are yours.",
       ai_and_your_data: "What you type and attach, and the parts of your books needed to answer, go to the AI provider named in AI settings. You can connect your own account there.",
     }),
   });
@@ -102,7 +102,7 @@ export async function registerActions(actions) {
         const s = await books();
         if (s.searching === null && s.circle && s.circle.phase !== "ended") {
           changed();
-          const next = s.circle.amount <= s.rule ? "The owner's rule approves it, so it only needs the other owners." : "The offer is on the page for the owner to approve or decline.";
+          const next = s.circle.amount <= s.rule ? "The owner’s rule approves it, so it only needs the other owners." : "The offer is on the page for the owner to approve or decline.";
           return { ok: true, found: `A circle that could cancel ${gbp(s.circle.amount)}. ${next}` };
         }
         if (s.searching === "none") break;
@@ -145,7 +145,7 @@ export async function registerActions(actions) {
     },
     async execute({ debts }) {
       const sums = debts.map((d) => addUp(d.lines));
-      if (sums.includes(null)) return refused("An amount wasn't a plain number of pounds, or a total came to nothing. No draft was made.");
+      if (sums.includes(null)) return refused("An amount wasn’t a plain number of pounds, or a total came to nothing. No draft was made.");
       const s = await books();
       const known = [...s.waiting, ...s.toConfirm];
       return {
@@ -170,7 +170,7 @@ export async function registerActions(actions) {
     },
     execute({ pounds }) {
       const upTo = toPence(pounds);
-      if (upTo === null || upTo > 100_000_000) return refused("That wasn't an amount between £0 and £1,000,000. No draft was made.");
+      if (upTo === null || upTo > 100_000_000) return refused("That wasn’t an amount between £0 and £1,000,000. No draft was made.");
       ruleCard(upTo);
       return { ok: true, draft: upTo ? `Up to ${gbp(upTo)} without asking. Larger ones ask.` : "Always ask." };
     },
@@ -179,7 +179,7 @@ export async function registerActions(actions) {
   const partnerOnly = { type: "object", additionalProperties: false, required: ["business"], properties: { business } };
   actions.register({
     name: "read_our_side",
-    description: "Read our own records of the debts we share with one business. Call it first: it also prepares the private pass that lets that business's desk answer us.",
+    description: "Read our own records of the debts we share with one business. Call it first: it also prepares the private pass that lets that business’s desk answer us.",
     effect: "read", inputSchema: partnerOnly, slyData: { writes: ["shared_pass"] },
     async execute({ business: id }) {
       const { debts, pass } = await call("/api/shared", { partner: id });
@@ -193,7 +193,7 @@ export async function registerActions(actions) {
 
   actions.register({
     name: "compare_sides",
-    description: "Compare our records with the signed copy that business's desk gave us, with every difference worked out. Returns the ids needed to draft a reply. Call it after asking their desk.",
+    description: "Compare our records with the signed copy that business’s desk gave us, with every difference worked out. Returns the ids needed to draft a reply. Call it after asking their desk.",
     effect: "read", inputSchema: partnerOnly, slyData: { reads: ["shared_record"] },
     async execute({ business: id }, { slyData }) {
       const c = await call("/api/compare", { partner: id, record: slyData.shared_record ?? null });
@@ -229,13 +229,13 @@ export async function registerActions(actions) {
     },
     async execute({ id, lines, why, same_as: twin }) {
       const sum = addUp(lines);
-      if (!sum) return refused("An amount wasn't a plain number of pounds, or the total came to nothing. No draft was made.");
+      if (!sum) return refused("An amount wasn’t a plain number of pounds, or the total came to nothing. No draft was made.");
       const s = await books();
       const debt = s.toConfirm.find((d) => d.id === id);
-      if (!debt) return refused("That debt isn't waiting for our answer.");
+      if (!debt) return refused("That debt isn’t waiting for our answer.");
       if (sum.total > debt.amount) return refused(`The lines add up to ${gbp(sum.total)}, more than the ${gbp(debt.amount)} they ask for.`);
       const own = twin ? s.waiting.find((d) => d.id === twin && d.partner === debt.partner && d.direction === debt.direction) : null;
-      if (twin && !own) return refused("Our own entry for that debt isn't waiting any more. Leave same_as out.");
+      if (twin && !own) return refused("Our own entry for that debt isn’t waiting any more. Leave same_as out.");
       replyCard({ debt, amount: sum.total, why, replaces: own?.id });
       return { ok: true, business: debt.name, they_asked: gbp(debt.amount), we_would_agree: gbp(sum.total), taken_off: gbp(debt.amount - sum.total) };
     },

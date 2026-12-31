@@ -70,9 +70,9 @@ footer { margin-top: -1px; padding: 24px var(--gutter) 40px; color: #c9d6f2; bac
 
 /* Accounts: the shop's account book, open on the counter */
 .office footer { color: var(--text-muted); background: none; text-align: center; }
-.accounts { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+.accounts { max-width: 1120px; margin: 0 auto; padding: 24px var(--gutter) 64px; }
 .accounts h1 { font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1; text-align: center; margin-bottom: 24px; }
-#debtlock { --dl-brand: var(--accent); --dl-brand-over: var(--accent-over); --dl-paper: var(--surface); --dl-wash: var(--wash); --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: 24px; --dl-number: var(--display); }
+:root { --dl-brand: var(--accent); --dl-brand-over: var(--accent-over); --dl-paper: var(--surface); --dl-wash: var(--wash); --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: 24px; --dl-number: var(--display); }
 #debtlock h2 { font-size: 1.75rem; }
 #debtlock .dl-total, #debtlock .dl-amount { font-weight: 400; }
 #debtlock input, #debtlock select { border-radius: 12px; }

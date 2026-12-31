@@ -66,7 +66,8 @@ footer { margin-top: -1px; padding: 24px var(--gutter) 40px; color: #d9c6d8; bac
 .office footer { color: var(--text-muted); background: none; text-align: center; }
 .accounts { max-width: 960px; margin: 16px auto 0; padding: 64px clamp(18px, 6vw, 88px) 48px; background: var(--surface); }
 .accounts h1 { text-align: center; font-size: clamp(2.75rem, 7vw, 5rem); line-height: 1; margin-bottom: 24px; }
-#debtlock { --dl-brand: var(--accent); --dl-brand-over: var(--accent-over); --dl-paper: var(--surface); --dl-wash: var(--wash); --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: 2px; --dl-number: var(--display); gap: 56px; }
+:root { --dl-brand: var(--accent); --dl-brand-over: var(--accent-over); --dl-paper: var(--surface); --dl-wash: var(--wash); --dl-ink: var(--text); --dl-quiet: var(--text-muted); --dl-line: var(--line); --dl-round: 2px; --dl-number: var(--display); }
+#debtlock { gap: 56px; }
 #debtlock h2 { font-size: 1.875rem; line-height: 1.15; }
 #debtlock .dl-total { font-weight: 400; font-size: clamp(3.25rem, 8vw, 5rem); }
 .dl-circle .dl-amount { font-weight: 400; }
@@ -95,4 +96,5 @@ footer { margin-top: -1px; padding: 24px var(--gutter) 40px; color: #d9c6d8; bac
   .buffet img { height: auto; aspect-ratio: 3 / 2; }
   .accounts { padding-top: 40px; }
 }
+@media (max-width: 480px) { header { grid-template-columns: auto auto; justify-content: space-between; column-gap: 8px; } header nav { gap: 8px; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } html { scroll-behavior: auto; } .button { transition: none; } .button:active { transform: none; } }
