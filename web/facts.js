@@ -6,3 +6,9 @@ export const FACTS = {
   confirmation: "A debt counts only after both businesses confirm it, so nobody can invent one.",
   privacy: "A direct partner sees only the debts you share, that a search passed through, and the most it could clear. Others in the circle see only the amount being cancelled. Nobody sees all the books.",
 };
+
+/** What a bill from another business was really checked against, so the assistant never claims more. */
+export function checkedAgainst(ours, heard) {
+  const own = ours.length ? "Our own entries, listed here." : "Nothing of ours. We have no entry of our own for this, so we can't say it is right or that it matches.";
+  return `${own} ${heard ? "Their desk's signed records too." : "Their desk was not asked or didn't answer."}`;
+}

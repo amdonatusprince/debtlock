@@ -2,7 +2,7 @@
 // put drafts in front of the owner, and ask to start a search. No action here confirms, approves,
 // declines or changes a debt, so no agent can, whatever it is told.
 import { call } from "./session.js";
-import { FACTS } from "./facts.js";
+import { FACTS, checkedAgainst } from "./facts.js";
 import { changed } from "./ui.js";
 import { attachment } from "./attach.js";
 import { draftCard, replyCard, ruleCard } from "./cards.js";
@@ -200,6 +200,7 @@ export async function registerActions(actions) {
         already_agreed: { debts: c.agreed.count, we_owe_them: gbp(c.agreed.youOwe), they_owe_us: gbp(c.agreed.theyOwe) },
         waiting_for_our_answer: c.toAnswer.map((d) => ({
           id: d.id, who: way(d.direction), they_ask: gbp(d.amount), for: d.reason, date: d.date, their_note: d.theirNote,
+          checked_against: checkedAgainst(d.ours, c.heardFromThem),
           our_entries_that_could_be_the_same_debt: d.ours.map((o) => ({
             id: o.id, we_say: gbp(o.amount), for: o.reason, our_note: o.note, date: o.date,
             difference: o.difference === 0 ? "none" : `${gbp(Math.abs(o.difference))} ${o.difference > 0 ? "less than they ask" : "more than they ask"}`,

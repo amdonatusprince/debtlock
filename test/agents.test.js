@@ -165,3 +165,10 @@ test("a refused debt can be cleared from the page", async () => {
   assert.equal((await bakery.state()).refused.length, 0);
   assert.equal(t.errors(), t.errors().split("\n").filter((l) => !l || l.includes("AI answered 400")).join("\n"));
 });
+
+test("the assistant is told when a bill had nothing to be checked against", async () => {
+  const { checkedAgainst } = await import("../web/facts.js");
+  assert.match(checkedAgainst([], false), /no entry of our own.*can't say it is right.*not asked/);
+  assert.match(checkedAgainst([], true), /no entry of our own.*signed records too/);
+  assert.match(checkedAgainst([{ id: "x" }], true), /^Our own entries, listed here\. Their desk's signed/);
+});

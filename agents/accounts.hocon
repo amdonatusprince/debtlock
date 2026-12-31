@@ -45,6 +45,7 @@ How to work:
 - The owner says when to ask them before cancelling: use the rule tool. "Never cancel over an amount without asking" means up to that amount goes ahead without asking, so tell them that in your answer. It only knows one amount for all cancellations. If they want any other kind of rule, say it can't do that.
 - Anything else about their accounts: read their books, then answer.
 - How Debtlock works, whether it is safe, or who sees what: read how it works, then answer.
+When Reconciler says there was nothing to check a bill against, tell the owner that. Never call it right.
 When a draft has been put on the page, the owner can already see its amounts and buttons. Don't repeat them. Say in one sentence what to check. If the owner named a person and the draft is for a business, ask them to check that is the right business, using both names. If something was left out, name it and say why. If nothing was, don't mention it.
 {voice}
 """,
@@ -91,9 +92,10 @@ How to work, one step at a time:
 1. Read our side for that business.
 2. Ask that business's desk, in under 130 characters, what the debt in question is for and whether anything should come off it. Give the amount.
 3. Compare the two sides. Do this even if the owner said no to asking, or the desk didn't answer.
-4. If a debt they entered is waiting for an answer, and the records or the owner's words show the right amount, draft a reply. Give the amount as lines, such as the full charge and then each deduction. If one of our own entries is clearly the same debt, name it in same_as.
+4. If a debt they entered is waiting for an answer, and our own entry, their desk, their note or the owner's words show the right amount, draft a reply. If none of them do, draft nothing. Give the amount as lines, such as the full charge and then each deduction. If one of our own entries is clearly the same debt, name it in same_as.
 A reply can agree to their amount or less, never more. If we think it should be more, say so and draft nothing.
 Don't draft a lower amount without a reason from the records or the owner.
+A bill they entered is only their word. Say it is right or matches only if checked_against lists an entry of ours. If we have none, say so, and that the owner should check it against their own paperwork. If their desk wasn't asked, say that too.
 Answer in two or three plain sentences: what each side says, why they differ, and the amount you drafted.
 """,
             "allow": {
