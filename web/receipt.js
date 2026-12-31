@@ -1,5 +1,5 @@
 // One owner's receipt: what was cancelled, what is left, and who signed for it.
-import { arrive, call, carry } from "./session.js";
+import { BASE, arrive, call, carry } from "./session.js";
 import { chooseBooks, h, money } from "./ui.js";
 
 const page = document.querySelector("#debtlock");
@@ -27,7 +27,7 @@ function show(receipt, home) {
     h("div", { className: "dl-actions" },
       h("button", { className: "dl-main", onclick: () => save(receipt) }, "Download receipt"),
       h("button", { onclick: () => window.print() }, "Print"),
-      h("a", { className: "dl-button", href: "/accounts" }, "Back to accounts")),
+      h("a", { className: "dl-button", href: `${BASE}/accounts` }, "Back to accounts")),
     home && h("p", { className: "dl-foot" }, h("span", {}, "Anyone can check the downloaded receipt at ", h("a", { href: `${home}/#check` }, "Debtlock"), "."))));
 }
 
@@ -44,5 +44,5 @@ async function begin() {
 }
 
 begin().catch((error) => {
-  page.replaceChildren(h("section", { className: "dl-next" }, h("h2", {}, error.status === 401 ? "Open your accounts to see this receipt" : error.message), h("a", { className: "dl-button dl-main", href: "/accounts" }, "Go to accounts")));
+  page.replaceChildren(h("section", { className: "dl-next" }, h("h2", {}, error.status === 401 ? "Open your accounts to see this receipt" : error.message), h("a", { className: "dl-button dl-main", href: `${BASE}/accounts` }, "Go to accounts")));
 }).finally(() => page.setAttribute("aria-busy", "false"));

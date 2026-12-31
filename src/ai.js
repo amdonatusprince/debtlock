@@ -5,6 +5,8 @@ import { pipeline } from "node:stream/promises";
 
 const DEFAULT_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const MODEL = "gemini-3.8-flash";
+// Where someone may connect their own AI account. Their page may contact these directly.
+export const AI_ACCOUNTS = ["https://api.otari.ai", "https://eu.api.otari.ai", "https://generativelanguage.googleapis.com", "https://api.openai.com", "https://openrouter.ai"];
 export const MAX_BODY = 3 * 1024 * 1024;
 const MAX_TEXT = 60_000;
 const ROLES = new Set(["system", "user", "assistant", "tool"]);

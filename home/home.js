@@ -120,7 +120,7 @@ function write({ title, text, action }) {
   if (key === written) return;
   written = key;
   const focused = next.contains(document.activeElement);
-  next.replaceChildren(h("h3", {}, title), h("p", {}, text), action && h("a", { className: "button", href: action.href }, action.label));
+  next.replaceChildren(...[h("h3", {}, title), h("p", {}, text), action && h("a", { className: "button", href: action.href }, action.label)].filter(Boolean));
   next.setAttribute("aria-busy", "false");
   if (focused) next.querySelector("a")?.focus();
 }

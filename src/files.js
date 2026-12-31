@@ -26,13 +26,19 @@ export function readOnce(path) {
   return kept.get(path);
 }
 
+/** Point a page's or stylesheet's own links into the folder its site lives in, such as "/bakery". */
+export function within(base, text) {
+  if (!base) return text;
+  return text.replace(/\b(href|src)="\/(?!\/)/g, `$1="${base}/`).replace(/\bsrcset="[^"]*"/g, (set) => set.replace(/(["\s])\/(?!\/)/g, `$1${base}/`)).replace(/url\("\/(?!\/)/g, `url("${base}/`);
+}
+
 /** List a folder's files by the path they are served at. No request can name any other file. */
-export function listFiles(files, folder, prefix, fill = (html) => html) {
+export function listFiles(files, folder, prefix, fill = (html) => html, base = "") {
   for (const name of readdirSync(folder)) {
     const type = TYPES[extname(name)];
     if (!type) continue;
     const data = readOnce(join(folder, name));
-    files.set(prefix + (name === "index.html" ? "" : name.replace(/\.html$/, "")), { data: type.startsWith("text/html") ? fill(data.toString("utf8")) : data, type });
+    files.set(prefix + (name === "index.html" ? "" : name.replace(/\.html$/, "")), { data: type.startsWith("text/html") ? within(base, fill(data.toString("utf8"))) : base && type.startsWith("text/css") ? within(base, data.toString("utf8")) : data, type });
   }
   return files;
 }

@@ -2,6 +2,7 @@
   "order": 3,
   "id": "haulier",
   "address": "packhorse",
+  "folder": "haulier",
   "name": "Packhorse Haulage",
   "trade": "haulage firm, sells deliveries and collections",
   "partners": [

@@ -1,9 +1,11 @@
 // The assistant on the accounts page. The agents run here, in the owner's browser, on the
 // published network files. This file shows the conversation and asks before anything leaves.
-import { Engine } from "/runtime/engine.js";
+import { Engine } from "../runtime/engine.js";
+import { friendly, plain } from "./answers.js";
 import { attach, readFile } from "./attach.js";
 import { addToLog, askCard, useLog } from "./cards.js";
 import { account, finishSignIn, openSettings } from "./settings.js";
+import { BASE } from "./session.js";
 import { h, money, toast } from "./ui.js";
 
 const DOING = {
@@ -19,12 +21,25 @@ let busy = false;
 let file = null;
 
 function start() {
-  engine = new Engine({ originUrl: location.origin, ...account() });
+  engine = new Engine({ originUrl: location.origin + BASE, ...account() });
   engine.onConsent = async ({ peerLabel, requestText }) => {
     status("");
     const yes = await askCard({ title: `Ask ${peerLabel}?`, text: `Their assistant will see your business name and this question: ${requestText}`, yes: "Ask them", no: "Don’t ask" });
     status(yes ? `Asking ${peerLabel}` : "Carrying on without them");
     return yes ? "allow" : "decline";
+  };
+  // The engine asks before contacting another web address. Businesses can also share one address, in folders, so ask here for those.
+  const resolve = engine.resolveRemote.bind(engine);
+  engine.resolveRemote = async (ref, ...rest) => {
+    const session = await resolve(ref, ...rest);
+    const { origin, href } = new URL(ref, location.href);
+    if (origin !== location.origin) return session;
+    const peerLabel = state().partners.find((p) => p.site && href.startsWith(`${p.site}/`))?.name ?? "this business";
+    return {
+      invoke: async (request, options) => await engine.requestConsent({ kind: "network", peerLabel, peerOrigin: href, requestText: request.user_message.text }, options.composition) === "allow"
+        ? session.invoke(request, options)
+        : { result: `The owner said no to asking ${peerLabel}. Carry on without it.`, slyData: {} },
+    };
   };
   engine.onActionConfirm = async () => {
     status("");
@@ -123,17 +138,6 @@ async function send() {
     sendButton.disabled = false;
     status("");
   }
-}
-
-/** Models sometimes add Markdown marks. The page shows plain text, so take them out. */
-const plain = (text) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,4} /gm, "").replace(/^\* /gm, "- ").trim();
-
-function friendly(error) {
-  const text = String(error?.message ?? "");
-  if (error?.name === "TimeoutError" || /used all \d+|deadline|timed out/i.test(text)) return "That took too long. Try asking for one thing at a time.";
-  if (error instanceof TypeError) return "The assistant couldn’t be reached. Try again.";
-  if (/⚙|HTTP|status \d/.test(text)) return "Your AI account refused that. Check it in AI settings.";
-  return text || "Something went wrong. Try again.";
 }
 
 export async function startTalk(place, getState) {

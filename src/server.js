@@ -6,7 +6,7 @@ import { HEADERS, cacheFor, listFiles, policy } from "./files.js";
 import { readSlip, receipt, signSlip } from "./receipts.js";
 import { Store, KEEP } from "./store.js";
 import { agentFiles } from "./agents.js";
-import { AiError, MAX_BODY, createAi } from "./ai.js";
+import { AI_ACCOUNTS, AiError, MAX_BODY, createAi } from "./ai.js";
 import { Circles, Refused, phase, MAX_FIRMS } from "./circle.js";
 import { addDebt, answerDebt, compare, dropDebt, readRecord, receiveDebt, sharedDebts } from "./debts.js";
 import { booksOf, isId, open, seal } from "./messages.js";
@@ -16,8 +16,6 @@ const ROWS = 5;
 const MAX_ROWS = 200;
 const SEARCH_WAIT = 4000;
 const WEB = join(import.meta.dirname, "..", "web");
-// Where an owner's own AI account may live. The page may contact these and direct partners, nothing else.
-const AI_ACCOUNTS = ["https://api.otari.ai", "https://eu.api.otari.ai", "https://generativelanguage.googleapis.com", "https://api.openai.com", "https://openrouter.ai"];
 const pounds = (pence) => `£${(pence / 100).toFixed(2)}`;
 // A real business has one set of books, known to its partners by this name.
 const ONLY = "debtlock-accounts";
@@ -42,6 +40,8 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
   });
   const chat = createAi(ai, store, log);
   const secure = site.startsWith("https:");
+  // The site may be a whole address or a folder in one that several businesses share.
+  const { origin } = new URL(site), base = new URL(site).pathname.replace(/\/$/, "");
   // With this prefix, a browser refuses a cookie of the same name set by a neighbouring address.
   const cookieName = `${secure ? "__Host-" : ""}debtlock_${business.id}`;
   const always = { ...HEADERS, ...(secure ? { "Strict-Transport-Security": "max-age=31536000" } : {}) };
@@ -198,13 +198,13 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
   const files = new Map();
   const safe = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const fill = (html) => html.replaceAll("{{site}}", site).replaceAll("{{name}}", safe(business.name)).replace(/\{\{site:(\w+)\}\}/g, (_, id) => partners[id].site);
-  listFiles(files, pages, "/", fill);
+  listFiles(files, pages, "/", fill, base);
   listFiles(files, WEB, "/debtlock/");
   let accountsPolicy;
   /** What the page may reach, and what its agents know, depends on who the partners are. */
   function introduce() {
     for (const [path, file] of agentFiles({ business, partners, site })) files.set(path, file);
-    const partnerSites = Object.values(partners).map((p) => p.site);
+    const partnerSites = [...new Set(Object.values(partners).map((p) => new URL(p.site).origin))];
     accountsPolicy = policy({ connect: [...partnerSites, ...AI_ACCOUNTS], frames: partnerSites });
   }
   introduce();
@@ -260,7 +260,7 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
     if (request.method === "GET" || request.method === "HEAD") {
       const file = files.get(path);
       if (file) return reply(200, file.data, file.type, headersFor(path, file));
-      if (path === "/") return reply(302, "", "text/plain", { Location: "/accounts" });
+      if (path === "/") return reply(302, "", "text/plain", { Location: `${base}/accounts` });
       if (path === "/.well-known/debtlock.json") return reply(200, { id: business.id, name: business.name, trade: business.trade, publicKey, maxFirms: MAX_FIRMS, example: owner === null, hosted: hosting !== null }, undefined, { "Access-Control-Allow-Origin": "*" });
       if (path === "/api/receipt") {
         if (!limits.read.allow(caller, now)) throw new HttpError(429, "Slow down and try again in a minute.");
@@ -282,7 +282,7 @@ export function createBusiness({ business, partners, pages, site, owner = null, 
 
     if (request.method !== "POST" || !/^\/(api|ai)\//.test(path)) throw new HttpError(404, "Page not found.");
     // Only this site's own pages may change anything.
-    if (request.headers.origin !== site) throw new HttpError(403, "That request came from another site.");
+    if (request.headers.origin !== origin) throw new HttpError(403, "That request came from another site.");
 
     if (path === "/api/books") {
       if (!limits.open.allow(caller, now)) throw new HttpError(429, "Too many books opened. Try again in a minute.");

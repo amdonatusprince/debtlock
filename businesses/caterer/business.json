@@ -2,6 +2,7 @@
   "order": 4,
   "id": "caterer",
   "address": "longtable",
+  "folder": "caterer",
   "name": "Long Table Catering",
   "trade": "catering firm, sells event food",
   "partners": [

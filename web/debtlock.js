@@ -1,5 +1,5 @@
 // The owner's accounts page. All text goes in as text, never as HTML.
-import { arrive, call, carry, notice } from "./session.js";
+import { BASE, arrive, call, carry, notice } from "./session.js";
 import { circle as drawCircle } from "./circle.js";
 import { act, chooseBooks, h, money, pressed, toast } from "./ui.js";
 import { openForm, openRule } from "./form.js";
@@ -16,7 +16,7 @@ let state = null;
 
 const site = (partner, text = partner.name) => (partner.site ? h("a", { href: partner.site, "data-partner": "" }, text) : text);
 
-const receiptOf = (circle) => `/receipt?circle=${encodeURIComponent(circle)}`;
+const receiptOf = (circle) => `${BASE}/receipt?circle=${encodeURIComponent(circle)}`;
 const isEmpty = () => ![state.owe.entries, state.owed.entries, state.toConfirm, state.waiting, state.refused].some((list) => list.length);
 const hasLedger = () => state.owe.entries.length + state.owed.entries.length > 0;
 /** A debt to confirm is the first thing to do, unless there is an offer to answer. */

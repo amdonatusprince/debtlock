@@ -24,8 +24,13 @@ export function network(file, words, change = () => {}) {
   return config;
 }
 
+const listing = (name, front, config) => ({
+  name, front_man: front, hocon: `./${name}.network.json`, description: config.metadata.description, sample_queries: config.metadata.sample_queries,
+});
+
 export function agentFiles({ business, partners, site }) {
   const ids = Object.keys(partners);
+  const origins = [...new Set(ids.map((id) => new URL(partners[id].site).origin))];
   const words = { name: business.name, partners: ids.map((id) => `${partners[id].name} (${partners[id].trade})`).join(", ") };
   const deskUrl = (id) => `${partners[id].site}/${deskName(id)}`;
   const accounts = network("accounts.hocon", words, (config, agents) => {
@@ -33,9 +38,6 @@ export function agentFiles({ business, partners, site }) {
     config.link_labels = Object.fromEntries(ids.map((id) => [deskUrl(id), partners[id].name]));
   });
   const desk = network("desk.hocon", words);
-  const listing = (name, front, config) => ({
-    name, front_man: front, hocon: `./${name}.network.json`, description: config.metadata.description, sample_queries: config.metadata.sample_queries,
-  });
   const [mine, shared] = [accountsName(business.id), deskName(business.id)];
   const files = new Map();
   const open = (path, value) => files.set(path, { data: json(value), type: "application/json; charset=utf-8", shared: true });
@@ -44,7 +46,7 @@ export function agentFiles({ business, partners, site }) {
     brand: business.name,
     networks: [listing(mine, "Explainer", accounts), listing(shared, "Desk", desk)],
     llm_router: { base_url: `${site}/ai`, publisher_funded: true, mock: false, byok_router: "https://api.otari.ai/api/v1" },
-    allowed_peers: ids.map((id) => partners[id].site),
+    allowed_peers: origins,
     peer_policy: { mode: "closed", deny_origins: [], note: "Calls only direct trading partners, after the owner agrees." },
     deployment: { mode: "static", self_contained_runtime: true, direct_byok: true },
     linking: { protocol: "nsdeploy-link/v1", exports: [{ network: shared, front_man: "Desk", aliases: [shared], url: shared }], imports: [] },
@@ -56,12 +58,41 @@ export function agentFiles({ business, partners, site }) {
   open("/bridge/agent-manifest.json", { networks: [{ name: shared }], actions: { version: 1, module: "./bridge-actions.js" } });
   files.set("/bridge/action-bridge.html", { data: read("bridge/action-bridge.html"), type: "text/html; charset=utf-8", framed: true });
   files.set("/bridge/bridge-actions.js", {
-    data: read("bridge/bridge-actions.js").replace("{{callers}}", ids.map((id) => partners[id].site).join(" ")), type: "text/javascript; charset=utf-8",
+    data: read("bridge/bridge-actions.js").replace("{{callers}}", origins.join(" ")), type: "text/javascript; charset=utf-8",
   });
+  return addRuntime(files);
+}
+
+/** The runtime that runs the networks in the visitor's browser. */
+function addRuntime(files) {
   for (const folder of ["", "generated/"]) {
     for (const name of readdirSync(join(FOLDER, "runtime", folder))) {
       if (/\.m?js$/.test(name)) files.set(`/runtime/${folder}${name}`, { data: readOnce(join(FOLDER, "runtime", folder, name)), type: "text/javascript; charset=utf-8" });
     }
   }
   return files;
+}
+
+/** Debtlock's own website: agents for its visitors, and one that agents on any other website may ask. */
+export function homeFiles({ site }) {
+  const [guide, checker] = [network("guide.hocon", {}), network("checker.hocon", {})];
+  const files = new Map();
+  const open = (path, value) => files.set(path, { data: json(value), type: "application/json; charset=utf-8", shared: true });
+  open("/agent-manifest.json", {
+    brand: "Debtlock",
+    networks: [listing("debtlock_guide", "Guide", guide), listing("debtlock_circle_check", "CircleCheck", checker)],
+    llm_router: { base_url: `${site}/ai`, publisher_funded: true, mock: false, byok_router: "https://api.otari.ai/api/v1" },
+    allowed_peers: [],
+    peer_policy: { mode: "open", deny_origins: [], note: "Any website’s agents may ask whether debts form a circle." },
+    deployment: { mode: "static", self_contained_runtime: true, direct_byok: true },
+    linking: { protocol: "nsdeploy-link/v1", exports: [{ network: "debtlock_circle_check", front_man: "CircleCheck", aliases: ["debtlock_circle_check"], url: "debtlock_circle_check" }], imports: [] },
+    actions: { version: 1, module: "./actions.js", bridge: "./bridge/action-bridge.html", agentTools: ["how_it_works", "draw_circle", "show_next_step", "work_out_circle"] },
+  });
+  open("/debtlock_guide.network.json", guide);
+  open("/debtlock_circle_check.network.json", checker);
+  open("/links.json", { version: 1, networks: { debtlock_guide: {}, debtlock_circle_check: {} } });
+  open("/bridge/agent-manifest.json", { networks: [{ name: "debtlock_circle_check" }], actions: { version: 1, module: "./bridge-actions.js" } });
+  files.set("/bridge/action-bridge.html", { data: read("bridge/action-bridge.html"), type: "text/html; charset=utf-8", framed: true });
+  files.set("/bridge/bridge-actions.js", { data: read("bridge/home-actions.js"), type: "text/javascript; charset=utf-8" });
+  return addRuntime(files);
 }

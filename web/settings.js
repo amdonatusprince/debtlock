@@ -1,7 +1,7 @@
 // Which AI account the assistant uses: this site's own, or one the owner connects.
 // A connected key stays in this browser and goes only to that provider.
-import { deleteByokProfile, getSelectedByokProfile, loadTabByokSetup, saveTabByokSetup, upsertByokProfile } from "/runtime/byok.js";
-import { OtariConnect } from "/runtime/otari-connect.js";
+import { deleteByokProfile, getSelectedByokProfile, loadTabByokSetup, saveTabByokSetup, upsertByokProfile } from "../runtime/byok.js";
+import { OtariConnect } from "../runtime/otari-connect.js";
 import { field, h, openDialog, toast } from "./ui.js";
 
 const PROVIDERS = [

@@ -39,6 +39,11 @@ if (invite) {
 }
 
 const fields = [...form.querySelectorAll("input")];
+// Details already given to the assistant on the main page.
+try {
+  const yours = JSON.parse(sessionStorage.getItem("debtlock-yours") ?? "{}");
+  for (const field of fields) field.value ||= yours[field.name] ?? "";
+} catch { /* They can type them. */ }
 const check = (field) => {
   const good = field.value.trim() !== "";
   form.querySelector(`#${field.name}-error`).hidden = good;

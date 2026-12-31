@@ -1,6 +1,10 @@
 // Which books this browser has open, shared by every page on the site.
+
+/** Where this business's site starts: "" at the top of an address, or a folder such as "/bakery". */
+export const BASE = new URL("..", import.meta.url).pathname.slice(0, -1);
+
 export async function call(path, body) {
-  const reply = await fetch(path, body === undefined ? {} : {
+  const reply = await fetch(BASE + path, body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const data = await reply.json().catch(() => ({}));

@@ -2,6 +2,7 @@
   "order": 2,
   "id": "miller",
   "address": "hollinmill",
+  "folder": "mill",
   "name": "Hollin Mill",
   "trade": "flour mill, sells flour",
   "partners": [

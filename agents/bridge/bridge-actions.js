@@ -13,7 +13,7 @@ export function registerActions(actions) {
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     slyData: { reads: ["shared_pass"], writes: ["shared_record"] },
     async execute(_, { slyData }) {
-      const reply = await fetch("/peer/record", {
+      const reply = await fetch(new URL("../peer/record", import.meta.url), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pass: slyData.shared_pass ?? null }),
       });
       const data = await reply.json().catch(() => ({}));

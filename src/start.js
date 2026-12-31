@@ -20,7 +20,8 @@ const hosting = createHosting({
   site: home, folder: join(import.meta.dirname, "..", "data", "hosted"), port: first, perVisitor: 100, log: (text) => console.error(text),
   ai: { key: process.env.GEMINI_API_KEY, perDay: dailyCalls(process.env.AI_DAILY_CALLS) },
 });
-const debtlock = createHome({ site: home, businesses: folders.map(({ id, name, site }) => ({ id, name, site })), hosting, log: (text) => console.error(text) });
+const debtlock = createHome({ site: home, businesses: folders.map(({ id, name, site }) => ({ id, name, site })), hosting, log: (text) => console.error(text),
+  ai: { key: process.env.GEMINI_API_KEY, perDay: dailyCalls(process.env.AI_DAILY_CALLS) } });
 await debtlock.listen(first, "127.0.0.1");
 console.log(`Debtlock: ${home}`);
 const children = folders.map(({ folder }) => spawn(process.execPath, [join(import.meta.dirname, "run.js"), folder], { stdio: "inherit", env: { PATH: process.env.PATH, GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? "", AI_DAILY_CALLS: process.env.AI_DAILY_CALLS ?? "" } }));

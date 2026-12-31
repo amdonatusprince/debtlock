@@ -15,6 +15,11 @@ function fill(field) {
   for (const slot of slots(field.name)) slot.textContent = (good && typed) || examples[field.name];
   return good;
 }
+// Details already given to the assistant on the main page.
+try {
+  const yours = JSON.parse(sessionStorage.getItem("debtlock-yours") ?? "{}");
+  for (const field of fields) if (yours[field.name]) { field.value ||= yours[field.name]; fill(field); }
+} catch { /* They can type them. */ }
 for (const field of fields) {
   const wrong = field.parentElement.querySelector(".wrong");
   const show = (good) => { if (wrong) { wrong.hidden = good; field.setAttribute("aria-invalid", String(!good)); } };

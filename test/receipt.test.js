@@ -80,7 +80,7 @@ test("Debtlock's own site serves its pages and nothing else", async () => {
   try {
     const page = await fetch(HOME);
     assert.equal(page.status, 200);
-    assert.match(page.headers.get("content-security-policy"), /connect-src 'self' https:\/\/a\.example;/);
+    assert.match(page.headers.get("content-security-policy"), /connect-src 'self' https:\/\/a\.example https:\/\/api\.otari\.ai/);
     assert.ok(!(await page.text()).includes("{{"));
     for (const path of ["/nowhere", "/..%2f.env", "/../.env", "/%2e%2e/package.json"]) assert.equal((await fetch(HOME + path)).status, 404);
     assert.equal((await fetch(HOME, { method: "POST" })).status, 405);

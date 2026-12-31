@@ -13,15 +13,18 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="agent-manifest" href="/agent-manifest.json">
+<link rel="stylesheet" href="/debtlock/debtlock.css">
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/example.js"></script>
+<script type="module" src="/ask.js"></script>
 <script type="module" src="/home.js"></script>
 <script type="module" src="/check.js"></script>
 </head>
 <body>
 <header>
   <a class="name" href="/" aria-current="page">Debtlock</a>
-  <nav aria-label="Main"><a href="#how">How it works</a><a href="#try">Try it</a><a href="#add">Get Debtlock</a></nav>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#ask">Ask</a><a href="#try">Try it</a><a href="#add">Get Debtlock</a></nav>
 </header>
 <main>
 <section class="top">
@@ -47,6 +50,14 @@
     <li><h3>Press “Find a way out”</h3><p>Your website asks the businesses you owe. They ask the ones they owe. If the question comes back to you, there’s a circle.</p></li>
     <li><h3>Approve it</h3><p>Once every owner says yes, the same amount comes off every debt at once. Everyone gets a signed receipt.</p></li>
   </ol>
+</section>
+<section class="ask" id="ask">
+  <div class="words">
+    <h2>Could your debts cancel out?</h2>
+    <p>Tell our agent who owes whom. It draws the circle and works out what could come off every debt.</p>
+    <div id="debtlock"><div id="dl-talk"></div></div>
+  </div>
+  <div class="ring" id="yours"></div>
 </section>
 <section class="try" id="try">
   <div class="words">

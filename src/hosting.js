@@ -12,10 +12,16 @@ const DAY = 24 * 60 * 60 * 1000;
 const INVITE_LIFE = 14 * DAY;
 const OPEN_INVITES = 20;
 const MOST_PARTNERS = 50;
-const TAKEN = ["www", "api", "app", "admin", "mail", "help", "support", "login", "account", "accounts", "billing", "security", "status", "debtlock"];
+const TAKEN = ["www", "api", "app", "admin", "mail", "help", "support", "login", "account", "accounts", "billing", "security", "status", "debtlock", "start", "setup", "ai", "at", "bridge", "health", "peer", "runtime"];
 const INVITE = /^([a-z0-9-]{1,40})\.([A-Za-z0-9_-]{32})$/;
 const digest = (text) => createHash("sha256").update(text).digest("hex");
 const idOf = (slug) => slug.replaceAll("-", "_");
+
+/** Take the folder off the front of a request, so the business inside sees its own paths. */
+export function enter(request, folder) {
+  const rest = request.url.slice(folder.length + 1);
+  request.url = rest.startsWith("/") ? rest : `/${rest}`;
+}
 
 /** Names go on pages and to the assistant, so keep them to one short line of ordinary text. */
 export function words(value) {
@@ -27,15 +33,16 @@ const slugOf = (name) => name.normalize("NFD").replace(/\p{M}|’/gu, "").toLowe
 /**
  * site: Debtlock's own address. Each business gets a name in front of it.
  * port: where this service answers on this computer, so businesses here reach each other directly.
- * reserved: names in front of the address that are already in use.
+ * folders: put each name after the address instead, for a host that gives one address only.
+ * reserved: names that are already in use.
  */
-export function createHosting({ site, folder, port, visitorHeader, reserved = [], most = 200, perVisitor = 10, ai = {}, log = () => {} }) {
+export function createHosting({ site, folder, port, visitorHeader, reserved = [], folders = false, most = 200, perVisitor = 10, ai = {}, log = () => {} }) {
   const { protocol, host } = new URL(site);
   const inside = `127.0.0.1:${port}`;
   const taken = new Set([...TAKEN, ...reserved]);
   const records = new Map(), apps = new Map(), made = new Map();
   let calls = { day: 0, n: 0 };
-  const siteOf = (slug) => `${protocol}//${slug}.${host}`;
+  const siteOf = (slug) => (folders ? `${site}/${slug}` : `${protocol}//${slug}.${host}`);
   const cardOf = ({ slug, name, trade, publicKey }) => ({ name, trade, site: siteOf(slug), peer: `http://${inside}/at/${slug}`, publicKey });
 
   function save(record) {
@@ -135,6 +142,10 @@ export function createHosting({ site, folder, port, visitorHeader, reserved = []
         // One business here passing a signed message to another.
         const slug = /^\/at\/([a-z0-9-]+)\/peer\/message$/.exec(request.url)?.[1];
         if (slug && apps.has(slug)) { request.url = "/peer/message"; return apps.get(slug); }
+      }
+      if (folders) {
+        const slug = name === host && /^\/([a-z0-9-]+)(?=[/?]|$)/.exec(request.url)?.[1];
+        return slug && apps.has(slug) ? (enter(request, slug), apps.get(slug)) : undefined;
       }
       return name.endsWith(`.${host}`) ? apps.get(name.slice(0, -host.length - 1)) : undefined;
     },

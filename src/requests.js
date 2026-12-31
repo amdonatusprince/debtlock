@@ -13,6 +13,19 @@ export class Limiter {
   sweep(now) { for (const [key, entry] of this.hits) if (now - entry.start > 60_000) this.hits.delete(key); }
 }
 
+/** Counts calls for each name in a day, for a service that keeps no database. */
+export class DayCount {
+  constructor() { this.day = 0; this.calls = new Map(); }
+  countCall(who, limit, now) {
+    const day = Math.floor(now / 86_400_000);
+    if (this.day !== day) { this.day = day; this.calls.clear(); }
+    const n = this.calls.get(who) ?? 0;
+    if (n >= limit) return false;
+    this.calls.set(who, n + 1);
+    return true;
+  }
+}
+
 /** The visitor's address. A header is believed only when the business's host is known to set it. */
 export function addressOf(request, header) {
   const given = header ? request.headers[header.toLowerCase()] : undefined;

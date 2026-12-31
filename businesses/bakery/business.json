@@ -2,6 +2,7 @@
   "order": 1,
   "id": "bakery",
   "address": "crumblane",
+  "folder": "bakery",
   "name": "Crumb Lane Bakery",
   "trade": "bakery, sells bread and cakes",
   "partners": [

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { dailyCalls, openBusiness } from "./business.js";
 import { createHome } from "./home.js";
-import { createHosting } from "./hosting.js";
+import { createHosting, enter } from "./hosting.js";
 import { setup, readBusinesses } from "./setup.js";
 
 process.umask(0o077); // Files made here are for this account only.
@@ -28,29 +28,40 @@ stopIf(RAILWAY_ENVIRONMENT_ID && !RAILWAY_VOLUME_MOUNT_PATH, "Attach a disk to t
 stopIf(!DATA_DIR || !isAbsolute(DATA_DIR), "Set DATA_DIR to the full path of a folder that is kept between restarts.");
 stopIf(!/^\d{1,5}$/.test(PORT) || Number(PORT) < 1 || Number(PORT) > 65_000, "PORT must be a number from 1 to 65000.");
 
+// Some hosts give one address only. Then each business gets a folder in it instead of its own name.
+const folders = process.env.BUSINESSES_IN_FOLDERS === "yes";
 const first = Number(PORT);
-const siteOf = ({ address: name }) => `${address.protocol}//${name}.${address.host}`;
+const siteOf = ({ address: name, folder }) => (folders ? `${address.origin}/${folder}` : `${address.protocol}//${name}.${address.host}`);
 const businesses = readBusinesses();
-const folders = setup(DATA_DIR, (id) => {
+const places = setup(DATA_DIR, (id) => {
   const at = businesses.findIndex((b) => b.id === id);
   // Partners inside this service reach each other on a port only this computer can open.
   const port = first + 1 + at;
   return { port, host: "127.0.0.1", site: siteOf(businesses[at]), peer: `http://127.0.0.1:${port}` };
 }, { home: address.origin });
 
-const apps = folders.map(({ folder }) => openBusiness(folder, { visitorHeader: VISITOR_HEADER }));
+const apps = places.map(({ folder }) => openBusiness(folder, { visitorHeader: VISITOR_HEADER }));
 const log = (text) => console.error(text);
 const hosting = createHosting({
-  site: address.origin, folder: join(DATA_DIR, "hosted"), port: first, visitorHeader: VISITOR_HEADER, reserved: businesses.map((b) => b.address), log,
+  site: address.origin, folder: join(DATA_DIR, "hosted"), port: first, visitorHeader: VISITOR_HEADER, reserved: businesses.flatMap((b) => [b.address, b.folder]), folders, log,
   ai: { key: process.env.GEMINI_API_KEY, perDay: dailyCalls(process.env.AI_DAILY_CALLS) },
 });
-const home = createHome({ site: address.origin, businesses: folders.map(({ id, name, site }) => ({ id, name, site })), hosting, visitorHeader: VISITOR_HEADER, log });
-const byHost = new Map([[address.host, home], ...apps.map(({ settings, app }) => [new URL(settings.site).host, app])]);
+const home = createHome({ site: address.origin, businesses: places.map(({ id, name, site }) => ({ id, name, site })), hosting, visitorHeader: VISITOR_HEADER, log,
+  ai: { key: process.env.GEMINI_API_KEY, perDay: dailyCalls(process.env.AI_DAILY_CALLS) } });
+const byHost = new Map([[address.host, home], ...(folders ? [] : apps.map(({ settings, app }) => [new URL(settings.site).host, app]))]);
+const byFolder = new Map(folders ? apps.map(({ settings, app }) => [settings.business.folder, app]) : []);
 
-/** The web address in the request decides which website answers. */
+/** The website this request is for: one in a folder first, then by its web address. */
+function siteFor(request) {
+  const host = (request.headers.host ?? "").toLowerCase();
+  const folder = host === address.host && /^\/([a-z]+)(?=[/?]|$)/.exec(request.url)?.[1];
+  if (byFolder.has(folder)) { enter(request, folder); return byFolder.get(folder); }
+  return hosting.at(request) ?? byHost.get(host);
+}
+
 const front = createServer((request, response) => {
   const path = request.url.split("?")[0];
-  const site = byHost.get((request.headers.host ?? "").toLowerCase()) ?? hosting.at(request);
+  const site = path === "/health" ? null : siteFor(request);
   if (path === "/health") response.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" }).end("ok");
   else if (site) site.answer(request, response);
   else if (request.method === "GET") response.writeHead(302, { Location: `${address.origin}/`, "Cache-Control": "no-store" }).end();
@@ -61,7 +72,7 @@ front.headersTimeout = 10_000;
 
 await Promise.all(apps.map(({ settings, app }) => app.listen(settings.port, settings.host)));
 await new Promise((resolve, reject) => { front.once("error", reject); front.listen(first, RAILWAY_ENVIRONMENT_ID ? "0.0.0.0" : "127.0.0.1", resolve); });
-console.log([`Debtlock: ${address.origin}`, ...folders.map(({ name, site }) => `${name}: ${site}`)].join("\n"));
+console.log([`Debtlock: ${address.origin}`, ...places.map(({ name, site }) => `${name}: ${site}`)].join("\n"));
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
