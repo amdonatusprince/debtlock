@@ -2,9 +2,11 @@
 
 **Clear your debts without spending a penny.**
 
+Debtlock gives small businesses an AI agent that finds circles of debt between them and cancels what they owe each other, without any money moving.
+
 Small businesses often owe each other in a circle. The bakery owes the mill, the mill owes the haulier, the haulier owes the caterer, and the caterer owes the bakery. Everyone is waiting for someone else to pay first, and nobody can see why, because each one sees only its own books.
 
-Debtlock gives every business's website an agent. Together the agents find the circle and take the same amount off every debt in it. No cash moves, every owner approves, and no one sees everyone's books.
+Each business's agent works on its own website. Together they find the circle and take the same amount off every debt in it. Every owner approves first, and no one sees everyone's books.
 
 ```mermaid
 flowchart TB
